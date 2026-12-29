@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cthux homepage: three directions</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; }
+.picker { position: sticky; top: 0; z-index: 9; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 20px; background: #222; color: #ddd; font: 14px/1.4 -apple-system, sans-serif; }
+.picker button { padding: 6px 14px; border: 1px solid #777; border-radius: 6px; background: none; color: #fff; font: inherit; cursor: pointer; }
+.picker button[aria-pressed="true"] { background: #fff; color: #222; }
+.page { display: none; min-height: calc(100vh - 52px); position: relative; overflow: hidden; }
+.page.on { display: block; }
+.page a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.page :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.brand svg { width: 32px; height: 32px; }
+
+/* 1 and 3: the handbook's plate */
+.plate { background: #fff; color: #0d3b45; font: 19px/1.6 Charter, "Bitstream Charter", Georgia, serif; }
+.plate h1 { margin: 0 0 20px; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+.plate .get { display: inline-block; padding: 15px 28px; border-radius: 8px; background: #0d3b45; color: #fff; font-size: 1.2rem; font-weight: 700; text-decoration: none; }
+.plate .get:hover { background: #17606f; }
+.plate .small { font-size: 0.9rem; }
+.tentacles { fill: #fff; stroke: #0d3b45; stroke-width: 1.3; stroke-linejoin: round; pointer-events: none; }
+.hatching { fill: none; stroke-width: 0.65; }
+.tentacles .hole { fill: #0d3b45; stroke: none; }
+
+#p1 .in { max-width: 1180px; margin: 0 auto; padding: 44px 40px; min-height: calc(100vh - 52px); display: flex; flex-direction: column; }
+#p1 .mid { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; max-width: 560px; padding: 40px 0; }
+#p1 h1 { font-size: clamp(2.6rem, 5.4vw, 4.4rem); }
+#p1 .mid p { margin: 0 0 30px; }
+#p1 .mid .small { margin: 18px 0 0; }
+#p1 .tentacles { position: absolute; right: 0; bottom: 0; width: min(50vw, 700px); max-height: 94%; }
+@media (max-width: 900px) { #p1 .tentacles { position: static; display: block; width: 300px; margin: 0 auto; } #p1 .in { min-height: 0; } }
+
+/* 2: the app's canvas */
+#p2 { background: #0f3b3a radial-gradient(#2a5654 1px, transparent 1.2px) 0 0 / 26px 26px; color: #ece6d6; font: 17px/1.5 -apple-system, "SF Pro Text", sans-serif; }
+#p2 .board { position: relative; width: min(1120px, 100% - 40px); margin: 0 auto; padding: 56px 0 40px; }
+#p2 .tendrils { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#p2 .card { position: relative; background: #164846; border: 1.5px solid #2d605d; border-radius: 12px; padding: 18px 22px; }
+#p2 .lead { width: min(620px, 100%); margin: 0 auto 130px; padding: 28px 32px 34px; }
+#p2 h1 { margin: 18px 0 12px; font-size: clamp(1.9rem, 4vw, 2.7rem); line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
+#p2 .lead p { margin: 0; color: #c3cdc2; }
+#p2 .kids { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 44px; align-items: start; }
+#p2 .kids p { margin: 8px 0 0; color: #b4c2b8; font-size: 0.94rem; }
+#p2 .name { display: flex; align-items: center; gap: 9px; font-weight: 600; }
+#p2 .eye { width: 26px; height: 16px; flex: none; }
+#p2 .needs { border: 2.5px solid #ffb347; box-shadow: 0 0 26px #ffb34755; text-align: center; padding: 22px; }
+#p2 .needs .name { justify-content: center; color: #ffb347; }
+#p2 .needs .get { display: block; margin: 16px 0 12px; padding: 15px; border-radius: 9px; background: #ffb347; color: #10302f; font-size: 1.15rem; font-weight: 700; text-decoration: none; }
+#p2 .needs .get:hover { background: #ffc470; }
+#p2 .foot { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; padding: 70px 0 10px; font-size: 0.94rem; }
+@media (max-width: 860px) { #p2 .kids { grid-template-columns: 1fr; gap: 24px; } #p2 .needs { order: -1; } #p2 .lead { margin-bottom: 40px; } #p2 .tendrils { display: none; } }
+
+/* 3: the plate holds the app */
+#p3 .top { max-width: 760px; margin: 0 auto; padding: 48px 30px 0; text-align: center; }
+#p3 .brand { justify-content: center; margin-bottom: 30px; }
+#p3 h1 { font-size: clamp(2.3rem, 5vw, 3.6rem); }
+#p3 .top p { margin: 0 auto 26px; max-width: 560px; }
+#p3 .top .small { margin: 16px auto 0; }
+#p3 .stage { position: relative; max-width: 1240px; margin: 48px auto 0; padding: 0 120px; }
+#p3 .stage img { display: block; width: 100%; border-radius: 12px; }
+#p3 .tentacles { position: absolute; bottom: 0; width: 22%; overflow: visible; }
+#p3 .r { right: 0; }
+#p3 .l { left: 0; transform: scaleX(-1); width: 18%; }
+@media (max-width: 800px) { #p3 .stage { padding: 0 20px; } }
+
+#p4 .in { max-width: 1240px; margin: 0 auto; padding: 40px 40px 0; }
+#p4 .hero { position: relative; min-height: 590px; padding-top: 70px; }
+#p4 .words { position: relative; z-index: 1; max-width: 580px; }
+#p4 h1 { font-size: clamp(2.6rem, 5.2vw, 4.2rem); }
+#p4 .words p { margin: 0 0 28px; text-wrap: pretty; }
+#p4 .words .small { margin: 16px 0 0; }
+#p4 .behind { position: absolute; right: 20px; bottom: -40px; width: min(44%, 530px); overflow: visible; }
+#p4 .stage { position: relative; }
+#p4 .stage img { position: relative; display: block; width: 100%; height: auto; border-radius: 12px; }
+#p4 .front { position: absolute; right: -52px; bottom: 0; width: 17%; overflow: visible; }
+#p4 .foot { padding: 36px 0 44px; display: flex; gap: 24px; }
+@media (max-width: 860px) { #p4 .in { padding: 24px 20px 0; } #p4 .hero { min-height: 0; padding-top: 36px; } #p4 .behind { position: static; display: block; width: 250px; margin: 24px auto -14px; } #p4 .front { display: none; } }
+</style>
+</head>
+<body>
+<div class="picker">
+  <span>The mix, next to the first three:</span>
+  <button data-choice="4" aria-pressed="true">4. The mix</button>
+  <button data-choice="1" aria-pressed="false">1. The plate</button>
+  <button data-choice="2" aria-pressed="false">2. The canvas</button>
+  <button data-choice="3" aria-pressed="false">3. The plate holds the app</button>
+</div>
+
+<div class="page plate" id="p1">
+  <div class="in">
+    <div class="brand">@@ICON@@ cthux</div>
+    <div class="mid">
+      <h1>See which session needs you</h1>
+      <p>cthux is a Mac app that puts your terminals and Claude Code sessions on one canvas. Each says whether it is working, idle or waiting for you.</p>
+      <a class="get" href="#">Download for Mac</a>
+      <p class="small">For Macs with Apple silicon. <a href="#">What’s new</a></p>
+    </div>
+    <div class="small"><a href="#">Handbook</a> &nbsp; <a href="#">GitHub</a> &nbsp; <a href="#">Privacy</a></div>
+  </div>
+  @@TENTACLES@@
+</div>
+
+<div class="page" id="p2">
+  <div class="board">
+    <svg class="tendrils" aria-hidden="true"></svg>
+    <div class="card lead">
+      <div class="brand">@@ICON@@ cthux</div>
+      <h1>See which session needs you</h1>
+      <p>cthux is a Mac app that puts your terminals and Claude Code sessions on one canvas.</p>
+    </div>
+    <div class="kids">
+      <div class="card kid">
+        <div class="name"><svg class="eye" viewBox="0 0 26 16"><path d="M1 8Q13-5 25 8Q13 21 1 8Z" fill="#39ff9f"/><circle cx="13" cy="8" r="3.6" fill="#0f3b3a"/></svg>They lead each other</div>
+        <p>One session can start others, give them GitHub issues and answer their questions.</p>
+      </div>
+      <div class="card kid needs">
+        <div class="name"><svg class="eye" viewBox="0 0 26 16"><path d="M1 8Q13-5 25 8Q13 21 1 8Z" fill="#ffb347"/><ellipse cx="13" cy="8" rx="1.9" ry="5.4" fill="#0f3b3a"/></svg>download needs you</div>
+        <a class="get" href="#">Download for Mac</a>
+        <p>For Macs with Apple silicon. <a href="#">What’s new</a></p>
+      </div>
+      <div class="card kid">
+        <div class="name"><svg class="eye" viewBox="0 0 26 16"><path d="M3 5Q13 15 23 5" fill="none" stroke="#9db3a9" stroke-width="2.2" stroke-linecap="round"/></svg>They keep running</div>
+        <p>Quit cthux and open it again: your sessions are where you left them.</p>
+      </div>
+    </div>
+    <div class="foot"><a href="#">Handbook</a><a href="#">GitHub</a><a href="#">Privacy</a></div>
+  </div>
+</div>
+
+<div class="page plate" id="p3">
+  <div class="top">
+    <div class="brand">@@ICON@@ cthux</div>
+    <h1>See which session needs you</h1>
+    <p>cthux is a Mac app that puts your terminals and Claude Code sessions on one canvas. Each says whether it is working, idle or waiting for you.</p>
+    <a class="get" href="#">Download for Mac</a>
+    <p class="small">For Macs with Apple silicon. <a href="#">What’s new</a> &nbsp; <a href="#">Handbook</a> &nbsp; <a href="#">GitHub</a></p>
+  </div>
+  <div class="stage">
+    <img src="/files/arranged.png" alt="cthux with five sessions on its canvas; one of them needs an answer">
+    @@TENTACLES_L@@ @@TENTACLES_R@@
+  </div>
+</div>
+
+<div class="page plate on" id="p4"><div class="in">
+<div class="brand">@@ICON@@ cthux</div>
+<div class="hero"><div class="words"><h1>See which session needs you</h1>
+<p>cthux is a Mac app that puts your terminals and Claude Code sessions on one canvas. Each says whether it is working, idle or waiting for you.</p>
+<a class="get" href="#">Download for Mac</a>
+<p class="small">For Macs with Apple silicon. <a href="#">What’s new</a></p></div>@@BEHIND@@</div>
+<div class="stage"><img src="/files/arranged.png" alt="cthux with five sessions on its canvas; one of them needs an answer"></div>
+<div class="foot small"><a href="#">Handbook</a><a href="#">GitHub</a><a href="#">Privacy</a></div>
+</div></div>
+<script>
+const tabs = [...document.querySelectorAll(".picker button")];
+function show(n) {
+  tabs.forEach((b) => b.setAttribute("aria-pressed", b.dataset.choice === n));
+  document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === "p" + n));
+  scrollTo(0, 0);
+  tendrils();
+}
+tabs.forEach((b) => b.addEventListener("click", () => show(b.dataset.choice)));
+document.querySelectorAll(".page a").forEach((a) => a.addEventListener("click", (e) => e.preventDefault()));
+function tendrils() {
+  const svg = document.querySelector(".tendrils"), o = svg.getBoundingClientRect();
+  if (!o.width) return;
+  const l = document.querySelector(".lead").getBoundingClientRect();
+  const x0 = l.left + l.width / 2 - o.left, y0 = l.bottom - o.top;
+  let out = '<defs><linearGradient id="t" x2="0" y2="1"><stop offset=".3" stop-color="#39ff9f"/><stop offset="1" stop-color="#ffb347"/></linearGradient></defs>';
+  document.querySelectorAll(".kid").forEach((k, i) => {
+    const r = k.getBoundingClientRect(), x1 = r.left + r.width / 2 - o.left, y1 = r.top - o.top, sx = x0 + (i - 1) * 20;
+    const a = [], b = [], N = 60, h = y1 - y0;
+    let dots = "";
+    for (let j = 0; j <= N; j++) {
+      const t = j / N, u = 1 - t, c = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3];
+      const x = (c[0] + c[1]) * sx + (c[2] + c[3]) * x1, y = c[0] * y0 + c[1] * (y0 + h * 0.75) + c[2] * (y1 - h * 0.75) + c[3] * y1;
+      const dx = 6 * u * t * (x1 - sx), dy = 3 * u * u * h * 0.75 + 6 * u * t * (-h * 0.5) + 3 * t * t * h * 0.75, d = Math.hypot(dx, dy) || 1, w = 10 * u + 2;
+      a.push([x - (dy / d) * w, y + (dx / d) * w]); b.unshift([x + (dy / d) * w, y - (dx / d) * w]);
+      if (j > 3 && j < 40 && j % 5 === 0) dots += `<circle cx="${x}" cy="${y}" r="${w * 0.28}" fill="#0f3b3a"/>`;
+    }
+    out += `<path d="M${[...a, ...b].map((p) => p.join()).join("L")}Z" fill="${i === 1 ? "url(#t)" : "#39ff9f"}"/>${dots}`;
+  });
+  svg.innerHTML = out;
+}
+addEventListener("resize", tendrils);
+if (/^#[1234]$/.test(location.hash)) show(location.hash.slice(1));
+</script>
+</body>
+</html>

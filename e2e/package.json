@@ -1,0 +1,22 @@
+{
+  "name": "cthux-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc -p .",
+    "check": "node check/main.ts",
+    "test:check": "node --test \"check/**/*.test.ts\"",
+    "site": "node site/main.ts .. site/out local",
+    "test:site": "node --test \"site/**/*.test.ts\"",
+    "screenshots": "UPDATE_SCREENSHOTS=1 playwright test e2e/handbook/${CHAPTER:-}"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "^26.0.0",
+    "typescript": "~6.0.3"
+  },
+  "dependencies": {
+    "marked": "18.4.4"
+  }
+}

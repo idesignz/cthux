@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stands in for the helper that talks to Apple's model (see `Lab` in
+# tests/briefs.rs). As there, `about` fails when the model is turned off.
+lab=$CTHUX_HOME/lab
+if [ "$1" = check ]; then
+  if [ -f "$lab/apple-problem" ]; then printf '{"available":false,"problem":"%s"}\n' "$(cat "$lab/apple-problem")"
+  else echo '{"available":true}'; fi
+  exit 0
+fi
+cat > "$lab/material"
+echo "$1" >> "$lab/apple-calls"
+while [ -f "$lab/apple-hang" ]; do sleep 0.05; done
+if [ -f "$lab/apple-problem" ] || [ -f "$lab/apple-fails" ]; then echo '{"error":"failed","message":"no"}'
+else echo '{"name":"Apple name","about":"Apple about."}'; fi

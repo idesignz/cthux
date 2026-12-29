@@ -1,0 +1,11 @@
+{
+  "session_id": "f2d0e567-515a-43e6-9b16-2a9e4e091699",
+  "transcript_path": "/Users/me/.claude/projects/-private-tmp-claude-502-s-598823994103-scratchpad-spike-A3/f2d0e567-515a-43e6-9b16-2a9e4e091699.jsonl",
+  "cwd": "/private/tmp/claude-502/s/598823994103/scratchpad/spike-A3",
+  "scratchpad_dir": "/private/tmp/claude-502/-private-tmp-claude-502-s-598823994103-scratchpad-spike-A3/f2d0e567-515a-43e6-9b16-2a9e4e091699/scratchpad",
+  "prompt_id": "fe7d7aa6-ae06-4ae0-9871-7b71c2585799",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "<cross-session-message from=\"uds:/tmp/cc-socks/89698.sock\" from-name=\"spike-b\" from-mode=\"prompting\">\nping from b\n</cross-session-message>",
+  "session_title": "spike-a"
+}

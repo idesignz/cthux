@@ -1,0 +1,105 @@
+body {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 40px 40px 44px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.hero {
+  display: flex;
+  justify-content: space-between;
+  gap: 40px;
+}
+
+.words {
+  max-width: 580px;
+  padding: 72px 0 90px;
+}
+
+h1 {
+  margin: 0 0 20px;
+  font-size: clamp(2.1rem, 4.7vw, 3.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0 0 28px;
+  text-wrap: pretty;
+}
+
+.get {
+  display: inline-block;
+  padding: 14px 28px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.get:hover {
+  background: #17606f;
+}
+
+.small {
+  margin: 16px 0 0;
+  font-size: 0.9rem;
+}
+
+/* They come out from behind the picture, which covers their roots also while
+   they sway. */
+.tentacles {
+  flex: 0 1 510px;
+  align-self: flex-end;
+  width: 0;
+  min-width: 0;
+  margin: 24px 20px -30px 0;
+  overflow: visible;
+}
+
+.app {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: 32px;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 800px) {
+  body {
+    padding: 24px 20px 32px;
+  }
+
+  .hero {
+    display: block;
+  }
+
+  .words {
+    padding: 32px 0 0;
+  }
+
+  .tentacles {
+    display: block;
+    width: min(260px, 80%);
+    margin: 32px auto -16px;
+  }
+}

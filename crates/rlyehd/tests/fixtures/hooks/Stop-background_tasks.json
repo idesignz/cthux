@@ -1,0 +1,35 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/Users/me/.claude/projects/-w/00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/w",
+  "scratchpad_dir": "/private/tmp/claude/scratchpad",
+  "prompt_id": "00000000-0000-4000-8000-000000000002",
+  "permission_mode": "auto",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-opus-5-6",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "launched",
+  "background_tasks": [
+    {
+      "id": "b5kyzw5td",
+      "type": "shell",
+      "status": "running",
+      "description": "Sleep for 90 seconds in the background",
+      "command": "sleep 90"
+    },
+    {
+      "id": "a1b138f0081e931ae",
+      "type": "subagent",
+      "status": "running",
+      "description": "Run sleep 20",
+      "agent_type": "general-purpose"
+    }
+  ],
+  "session_crons": []
+}

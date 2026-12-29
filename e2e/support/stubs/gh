@@ -1,0 +1,13 @@
+#!/bin/sh
+# Stands in for GitHub's `gh`. It answers with the files that a test puts into
+# $CTHUX_HOME/gh (../issues.ts): list.json, <number>.json for one issue, and
+# pulls.json; `exit` holds a code to fail with. Without them, no folder of a
+# test has a repository there.
+dir=$CTHUX_HOME/gh
+if [ -f "$dir/exit" ]; then exit "$(cat "$dir/exit")"; fi
+answer=list
+case "$*" in *pullRequest*) answer=pulls ;; esac
+for a in "$@"; do case $a in number=*) answer=${a#number=} ;; esac; done
+if [ -f "$dir/$answer.json" ]; then exec cat "$dir/$answer.json"; fi
+echo "no git remotes found" >&2
+exit 1

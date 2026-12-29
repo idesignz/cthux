@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stands in for the helper that asks Apple's model: it can be used, and writes nothing.
+if [ "$1" = check ]; then echo '{"available":true}'; exit 0; fi
+exit 1

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Stands in for `claude` (see `Lab` in tests/briefs.rs): with `-p` it writes
+# a part of a brief, else it logs what is typed into it. `--help` knows the
+# flag that cthux's shim asks for.
+if [ "$1" = --help ]; then echo '  --system-prompt-snapshot <mode>'; exit 0; fi
+lab=$CTHUX_HOME/lab
+case " $* " in *" -p "*)
+  cat > "$lab/material"
+  case "$*" in *'"about"'*) part=about ;; *) part=done ;; esac
+  echo $part >> "$lab/claude-calls"
+  while [ -f "$lab/claude-hang" ]; do sleep 0.05; done
+  if [ -f "$lab/claude-fails" ]; then exit 1; fi
+  if [ $part = about ]; then echo '{"structured_output":{"name":"Haiku name","about":"Haiku about."}}'
+  else echo '{"structured_output":{"done":["Hero is built"],"next":["Build the footer"]}}'; fi
+  exit 0 ;;
+esac
+# The prompt it was launched with: what follows `--`.
+found=
+for a in "$@"; do
+  if [ -n "$found" ]; then printf '%s' "$a" > "$lab/prompt-$CTHUX_NAME"; fi
+  if [ "$a" = -- ]; then found=1; fi
+done
+stty raw -echo
+: > "$lab/typed-$CTHUX_NAME"
+exec cat >> "$lab/typed-$CTHUX_NAME"

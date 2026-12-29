@@ -1,0 +1,30 @@
+{
+  "session_id": "0043fad3-e5e4-4599-8227-e767ae3cdc6f",
+  "transcript_path": "/Users/me/.claude/projects/-private-tmp-claude-502-s-598823994103-scratchpad-spike-B/0043fad3-e5e4-4599-8227-e767ae3cdc6f.jsonl",
+  "cwd": "/private/tmp/claude-502/s/598823994103/scratchpad/spike-B",
+  "prompt_id": "90319f96-8dd3-4132-b8fc-b6533c39b88f",
+  "permission_mode": "auto",
+  "effort": {
+    "level": "xhigh"
+  },
+  "model": "claude-opus-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "SendMessage",
+  "tool_input": {
+    "to": "spike-a",
+    "summary": "ping spike-a",
+    "message": "ping from b",
+    "type": "message",
+    "recipient": "spike-a",
+    "recipient_kind": "name",
+    "content": "ping from b"
+  },
+  "tool_use_id": "toolu_01FV6nurJvsvMz8XXGJACwn3",
+  "tool_response": {
+    "success": true,
+    "message": "Message sent to spike-a's inbox, not yet read."
+  }
+}

@@ -1,0 +1,8 @@
+[package]
+name = "cthux-hook"
+version.workspace = true
+edition = "2021"
+
+[dependencies]
+cthux-proto = { path = "../cthux-proto" }
+serde_json = "1"

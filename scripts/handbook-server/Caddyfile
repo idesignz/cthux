@@ -1,0 +1,23 @@
+# In the handbook's container: /etc/caddy/Caddyfile.
+{
+	admin off
+}
+
+www.cthux.app {
+	redir https://cthux.app{uri} permanent
+}
+
+cthux.app {
+	root * /srv/handbook/current
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self' https://stats.cthux.app; connect-src https://stats.cthux.app; img-src 'self' https://stats.cthux.app; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Cache-Control no-cache
+	}
+	encode gzip
+	file_server
+	handle_errors {
+		respond "{err.status_code} {err.status_text}"
+	}
+}

@@ -1,0 +1,10 @@
+{
+  "session_id": "427da131-bf44-4367-acbc-63bf380d1d5c",
+  "transcript_path": "/Users/me/.claude/projects/-private-tmp-claude-502-s-598823994103-scratchpad-spike-A2/427da131-bf44-4367-acbc-63bf380d1d5c.jsonl",
+  "cwd": "/private/tmp/claude-502/s/598823994103/scratchpad/spike-A2",
+  "scratchpad_dir": "/private/tmp/claude-502/s/526951181827/scratchpad",
+  "prompt_id": "0edb2a7c-2541-4f98-bf88-001a5d0e1cb1",
+  "hook_event_name": "Notification",
+  "message": "Claude needs your permission",
+  "notification_type": "permission_prompt"
+}

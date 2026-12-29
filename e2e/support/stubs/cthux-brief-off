@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stands in for the helper that asks Apple's model: Apple Intelligence is off
+# until ~/apple-on exists. Then it writes.
+if [ ! -e "$HOME/apple-on" ]; then
+  echo '{"available":false,"problem":"Turn on Apple Intelligence in System Settings."}'
+elif [ "$1" = check ]; then
+  echo '{"available":true}'
+else
+  echo '{"name":"Footer links","about":"Adds the links to the footer."}'
+fi

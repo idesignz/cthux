@@ -1,0 +1,19 @@
+#!/bin/sh
+# Stands in for GitHub's `gh` (see `Lab` in tests/briefs.rs).
+lab=$CTHUX_HOME/lab
+case "$*" in
+  *pullRequest*)
+    echo "$*" >> "$lab/gh/pull-calls"
+    [ -f "$lab/gh/pulls.json" ] && exec cat "$lab/gh/pulls.json"
+    exit 1
+    ;;
+esac
+n=list
+for a in "$@"; do case $a in number=*) n=${a#number=} ;; esac; done
+echo "$n" >> "$lab/gh/calls"
+k=$(wc -l < "$lab/gh/calls" | tr -d ' ')
+while [ -f "$lab/gh/hang" ] || [ -f "$lab/gh/hang-$k" ] || [ -f "$lab/gh/$n.json-hang" ]; do sleep 0.05; done
+[ -f "$lab/gh/exit" ] && exit "$(cat "$lab/gh/exit")"
+[ -f "$lab/gh/$n.json" ] && exec cat "$lab/gh/$n.json"
+echo '{"data":{"repository":{"issue":null}},"errors":[{"type":"NOT_FOUND"}]}'
+exit 1

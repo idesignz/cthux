@@ -1,0 +1,11 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/Users/me/.claude/projects/-w/00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/w",
+  "scratchpad_dir": "/private/tmp/claude/scratchpad",
+  "prompt_id": "00000000-0000-4000-8000-000000000002",
+  "permission_mode": "auto",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "<task-notification>\n<task-id>bn3qgsv2q</task-id>\n<tool-use-id>toolu_01MxjtkMqfW9weHxK5rxiNyU</tool-use-id>\n<output-file>/private/tmp/claude/tasks/x.output</output-file>\n<status>completed</status>\n<summary>Background command \"Sleep for 12 seconds\" completed (exit code 0)</summary>\n</task-notification>",
+  "session_title": "cxfact-c"
+}

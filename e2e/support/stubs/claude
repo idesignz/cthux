@@ -1,0 +1,70 @@
+#!/bin/sh
+# Stands in for `claude`. It plays what `ClaudePlayer` (../test.ts) puts into
+# $CTHUX_HOME/play/$CTHUX_NAME: 1.say or 1.hook, then 2.…; `<n>.done` says
+# that it has. A .hook is a payload for cthux's own hook. A .dialog is one, too:
+# it goes on meanwhile, and what the hook decided is in `<n>.out` once it has
+# ended. After a .keys it only
+# notes the keys it gets, in ~/claude-keys. An .exit ends it with that code.
+# Each start is a line in ~/claude-starts.
+# The prompt it was launched with goes to `prompt` there and, if a test makes
+# $CTHUX_HOME/play/listen, each line sent to it to `typed`.
+if [ "$1" = --help ]; then echo '  --system-prompt-snapshot <mode>'; exit 0; fi
+# cthux asks it for a part of a brief: $CTHUX_HOME/brief/about.json or done.json.
+case " $* " in *" -p "*)
+  part=done
+  case "$*" in *'"about"'*) part=about ;; esac
+  cat >/dev/null
+  exec cat "$CTHUX_HOME/brief/$part.json" 2>/dev/null
+  ;;
+esac
+report() { "$CTHUX_HOME/bin/cthux-hook" hook claude; }
+play=$CTHUX_HOME/play/$CTHUX_NAME
+mkdir -p "$play"
+source=startup resumed=
+while [ $# -gt 1 ]; do
+  case $1 in
+    --resume) source=resume resumed=" $2" ;;
+    # What follows is the prompt, whatever it looks like.
+    --) printf '%s' "$2" >"$play/prompt"; break ;;
+  esac
+  shift
+done
+echo "$CTHUX_NAME $source$resumed" >>"$HOME/claude-starts"
+reader=
+if [ -f "$CTHUX_HOME/play/listen" ]; then
+  # Not from 0: in the background, that is /dev/null.
+  exec 3<&0
+  while IFS= read -r line; do printf '%s\n' "$line" >>"$play/typed"; done <&3 &
+  reader=$!
+fi
+# It would take what is typed for whoever reads the terminal next.
+end_reader() { if [ -n "$reader" ]; then kill "$reader"; wait "$reader"; fi; }
+printf '\033[2J\033[H'
+printf '{"hook_event_name":"SessionStart","source":"'$source'","session_id":"example-%s","cwd":"%s"}' "$CTHUX_NAME" "$PWD" | report
+n=1
+# Started again, it goes on where it was.
+while [ -f "$play/$n.done" ]; do n=$((n + 1)); done
+while :; do
+  if [ -f "$play/$n.say" ]; then cat "$play/$n.say"
+  elif [ -f "$play/$n.hook" ]; then report <"$play/$n.hook"
+  elif [ -f "$play/$n.dialog" ]; then
+    (report <"$play/$n.dialog" >"$play/$n.new"; mv "$play/$n.new" "$play/$n.out") &
+    # Else what comes next could reach cthux first.
+    sleep 0.3
+  elif [ -f "$play/$n.keys" ]; then
+    end_reader
+    stty raw -echo
+    : >"$play/$n.done"
+    exec cat >"$HOME/claude-keys"
+  elif [ -f "$play/$n.exit" ]; then
+    code=$(cat "$play/$n.exit")
+    end_reader
+    : >"$play/$n.done"
+    exit "$code"
+  else
+    sleep 0.05
+    continue
+  fi
+  : >"$play/$n.done"
+  n=$((n + 1))
+done

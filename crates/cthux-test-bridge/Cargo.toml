@@ -1,0 +1,17 @@
+[package]
+name = "cthux-test-bridge"
+version.workspace = true
+edition = "2021"
+publish = false
+description = "Runs the app's commands without a window, for the handbook's tests. Never part of the app."
+
+[dependencies]
+cthux-app = { path = "../../app/src-tauri" }
+cthux-proto = { path = "../cthux-proto" }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2.13", features = ["test"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "macros", "signal"] }
+tokio-tungstenite = "0.29"
