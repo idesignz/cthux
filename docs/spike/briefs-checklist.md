@@ -1,4 +1,4 @@
-# Issues and briefs handover build (plan 6)
+# Issues and briefs handover build
 
 **The build:** `~/IdeaProjects/idesignz-org/cthux/target-handover/release/bundle/macos/cthux.app`. It was built on 2026-12-23 from branch `plan-6-issues-and-briefs` (commit `c550fe8`), with `npm --prefix app run bundle`.
 

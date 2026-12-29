@@ -199,14 +199,14 @@ pub struct SessionInfo {
     pub activity: Option<String>,
     /// The agent running in the session right now (`agent` until, say, a
     /// `claude` is typed by hand in a shell session). `None` only in
-    /// sessions saved before Plan 3, where it means `agent`.
+    /// sessions saved before it existed, where it means `agent`.
     #[serde(default)]
     pub running: Option<Agent>,
     /// The folder the agent session `agent_session_id` started in: it resumes there.
     #[serde(default)]
     pub agent_session_cwd: Option<PathBuf>,
     /// Milliseconds since the epoch, when it was created; gives siblings a
-    /// lasting order. `None` in sessions from before Plan 5.
+    /// lasting order. `None` in sessions saved before it existed.
     #[serde(default)]
     pub created_at: Option<u64>,
     /// Asked in plain text, until the user deals with it. The session needs

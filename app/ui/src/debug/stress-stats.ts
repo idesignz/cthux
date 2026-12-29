@@ -1,4 +1,4 @@
-// The stress view's numbers and the plan's decision rule, kept pure for tests.
+// The stress view's numbers and the decision rule, kept pure for tests.
 
 import type { Engine } from "../engine";
 
@@ -71,7 +71,7 @@ export interface Decision {
 export const MIN_ECHO_GAP_MS = 2;
 
 /**
- * The plan's rule: make xterm.js the default if ghostty-web's median echo
+ * The rule: make xterm.js the default if ghostty-web's median echo
  * latency is more than 2× xterm.js's (and at least `MIN_ECHO_GAP_MS`
  * slower), or its FPS is below 30 while xterm.js is at 50 or more. Only
  * measured numbers count.

@@ -655,8 +655,8 @@ impl BriefBook {
     }
 
     /// `source` names this issue, read at `now`; or none (any more). Links or
-    /// suggests it, or does neither (design §7.3); without a linked issue,
-    /// `About` is then due.
+    /// suggests it, or does neither; without a linked issue, `About` is
+    /// then due.
     pub fn found(&mut self, id: &str, source: Source, issue: Option<IssueDetails>, now: u64) -> Vec<Action> {
         let known = issue.filter(|d| d.issue.open).map(|d| Known { issue: d.issue, body: d.body, read_at: now });
         let had = self.issue(id).map(|i| i.key.clone());

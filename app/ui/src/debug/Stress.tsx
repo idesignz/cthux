@@ -27,7 +27,7 @@ import { PLAN_KEY, newPlan, type Plan } from "./stress-plan";
 import { decide, fpsMeasurable, summarize, type EngineResult } from "./stress-stats";
 import { withFont } from "../termFont";
 
-/** What each load session runs (the plan's loop, verbatim). */
+/** What each load session runs. */
 export const LOAD_LOOP = "while :; do head -c 2000 /dev/urandom | base64; sleep 0.05; done";
 const LOAD_NAMES = ["stress-1", "stress-2", "stress-3", "stress-4", "stress-5", "stress-6"];
 const ECHO_NAME = "stress-echo";

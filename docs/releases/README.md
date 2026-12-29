@@ -1,6 +1,6 @@
 # Making a release
 
-A release is made on a Mac, with `scripts/release.sh`. The button on [cthux.app](https://cthux.app/) always loads the newest one from GitHub, so a release never touches the website. Why it is made like this: `docs/superpowers/specs/2026-12-28-homepage-release-design.md`.
+A release is made on a Mac, with `scripts/release.sh`. The button on [cthux.app](https://cthux.app/) always loads the newest one from GitHub, so a release never touches the website. Why it is made like this: `docs/adr/0009-releases-from-a-mac.md`.
 
 ## Once per Mac
 
