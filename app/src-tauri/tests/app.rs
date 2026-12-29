@@ -756,7 +756,7 @@ async fn subscribe_replays_briefs() {
 
     // The settings and the issue requests answer through the client.
     assert!(client.brief_settings().await.is_ok());
-    let list = client.list_issues("no-such-workspace").await.unwrap();
+    let list = client.list_issues("no-such-workspace", false).await.unwrap();
     assert_eq!(list.problem, Some(cthux_proto::IssueProblem::NoProject));
     assert!(client.unlink_issue("nope").await.is_err());
 }
