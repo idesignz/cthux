@@ -159,6 +159,7 @@ async fn handle(svc: &Arc<Service>, req: Request, events: &mut Option<broadcast:
             svc.set_brief_writer(writer);
             Response::Ok
         }
+        Request::ConnectLinear { .. } => bad_request("not yet".into()),
         Request::GetBriefSettings => Response::BriefSettings { settings: svc.brief_settings() },
         Request::MarkChild { by, name, done } => match svc.mark_child(&by, &name, done) {
             Ok(()) => Response::Ok,

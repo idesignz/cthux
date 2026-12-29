@@ -377,6 +377,9 @@ fn test_client(home: &Path, rlyehd: PathBuf) -> RlyehClient {
         ("CTHUX_SHELL".into(), "/bin/zsh".into()),
         ("ZDOTDIR".into(), home.join("zdot").display().to_string()),
         ("CTHUX_HOLDER_BIN".into(), bin_dir().join("cthux-holder").display().to_string()),
+        // Never the user's Keychain.
+        ("CTHUX_LINEAR_KEY_FILE".into(), home.join("linear-key").display().to_string()),
+        ("CTHUX_LINEAR_BIN".into(), "/usr/bin/false".into()),
     ];
     client
 }

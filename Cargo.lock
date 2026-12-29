@@ -3048,6 +3048,7 @@ dependencies = [
  "anyhow",
  "cthux-proto",
  "libc",
+ "security-framework",
  "serde",
  "serde_json",
  "tokio",

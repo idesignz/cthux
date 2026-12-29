@@ -6,13 +6,15 @@ use std::ffi::{OsStr, OsString};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Component, Path, PathBuf};
 
-const KNOWN: [&str; 12] = [
+const KNOWN: [&str; 14] = [
     "CTHUX_HOME",
     "CTHUX_BRIDGE_TOKEN",
     "CTHUX_RLYEHD_BIN",
     "CTHUX_HOLDER_BIN",
     "CTHUX_HOOK_BIN",
     "CTHUX_BRIEF_BIN",
+    "CTHUX_LINEAR_BIN",
+    "CTHUX_LINEAR_KEY_FILE",
     "CTHUX_SHELL",
     "CTHUX_END_GRACE_MS",
     "CTHUX_APP_GONE_MS",

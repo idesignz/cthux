@@ -93,6 +93,12 @@ app=${!#}
 main=$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")
 "$app/Contents/MacOS/$main" >/dev/null 2>&1 &
 SH
+# As if there was no entry.
+cat >"$tmp/bin/security" <<SH
+#!/bin/bash
+echo "\$*" >>"$tmp/security"
+exit 44
+SH
 chmod +x "$tmp/bin/"*
 
 # A repository with this checkout's scripts and hooks and a made-up app.
@@ -492,6 +498,9 @@ for pid in "${ending[@]}"; do wait_for "the sessions' end" not alive "$pid"; don
 [ ! -e "$dir" ] && [ ! -e .claude/worktrees/signoff-gh-1 ] || fail "it left files"
 for pid in "${strangers[@]}"; do alive "$pid" || fail "it ended a process that isn't its own"; done
 pass "destroy ends its own processes and no others"
+[ "$(cat "$tmp/security" 2>/dev/null)" = "delete-generic-password -s org.idesignz.cthux.linear -a $dir/state" ] ||
+  fail "it left the build's Linear key in the Keychain"
+pass "destroy removes the build's Linear key"
 ok "destroy again" scripts/signoff.sh destroy gh-1
 scripts/signoff.sh destroy gh-10 >/dev/null 2>&1
 mkdir -p "$HOME/.local/state/cthux" "$root/gh-6"

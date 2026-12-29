@@ -1,0 +1,19 @@
+#!/bin/sh
+# Stands in for the curl that asks Linear (see tests/linear.rs). It answers a
+# query called Name with lab/linear/Name.json; one for a single issue, called
+# Issue, with Issue-<number>.json. The file `status` holds another status.
+dir=$CTHUX_HOME/lab/linear
+config=$(cat)
+key=$(printf '%s\n' "$config" | sed -n 's/^header = "Authorization: \(.*\)"$/\1/p')
+case "$*" in *"$key"*) exit 97 ;; esac
+name=$(printf '%s\n' "$config" | sed -n 's/^data-raw = .*query \([A-Za-z]*\)[ ({].*/\1/p')
+if [ "$name" = Issue ]; then
+  name=Issue-$(printf '%s\n' "$config" | sed -n 's/^data-raw = .*\\"number\\":\([0-9]*\).*/\1/p')
+fi
+mkdir -p "$dir"
+echo "$name" >> "$dir/calls"
+while [ -f "$dir/hang" ] || [ -f "$dir/$name-hang" ]; do sleep 0.05; done
+status=200
+[ -f "$dir/status" ] && status=$(cat "$dir/status")
+[ -f "$dir/$name.json" ] && cat "$dir/$name.json" || echo '{"errors":[{"message":"no answer in the test"}]}'
+printf '\n%s' "$status"

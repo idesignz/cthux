@@ -142,6 +142,9 @@ impl Daemon {
             .env("PATH", format!("{}:/usr/bin:/bin:/usr/sbin:/sbin", self.stubs().display()))
             .env("CTHUX_HOLDER_BIN", sibling("cthux-holder"))
             .env("CTHUX_HOOK_BIN", sibling("cthux-hook"))
+            // Never the user's Keychain, nor Linear itself.
+            .env("CTHUX_LINEAR_KEY_FILE", home.join("linear-key"))
+            .env("CTHUX_LINEAR_BIN", Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/stubs/linear"))
             .envs(self.env.iter().map(|(k, v)| (k, v)))
             .envs(env.iter().copied())
             .stdin(Stdio::null())
