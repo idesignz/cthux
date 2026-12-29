@@ -5,6 +5,15 @@ use crate::registry::Service;
 use cthux_proto::*;
 use std::sync::Arc;
 
+/// Also after the team got another name. With another key, its issues are
+/// called something else.
+fn same_issues(a: &IssueSource, b: &IssueSource) -> bool {
+    match (a, b) {
+        (IssueSource::Linear { team: a }, IssueSource::Linear { team: b }) => (&a.id, &a.key) == (&b.id, &b.key),
+        _ => a == b,
+    }
+}
+
 fn status(who: Result<(String, String), IssueProblem>) -> LinearStatus {
     match who {
         Ok((name, organisation)) => LinearStatus::Connected { name, organisation },
@@ -27,7 +36,9 @@ impl Service {
         Ok(status)
     }
 
+    /// The user opens the settings.
     pub(crate) async fn linear_status(&self) -> LinearStatus {
+        self.work.access.keys.ask_again();
         status(who(&self.work.access, None).await)
     }
 
@@ -35,7 +46,9 @@ impl Service {
         self.work.access.keys.remove().await
     }
 
+    /// The user chooses a team.
     pub(crate) async fn linear_teams(&self) -> Result<Vec<LinearTeam>, IssueProblem> {
+        self.work.access.keys.ask_again();
         teams(&self.work.access).await
     }
 
@@ -48,9 +61,10 @@ impl Service {
             if w.issues == source {
                 return Some(vec![]);
             }
+            let same = same_issues(&w.issues, &source);
             w.issues = source;
             let changed = w.clone();
-            let actions = self.forget_issues(reg, workspace);
+            let actions = if same { vec![] } else { self.forget_issues(reg, workspace) };
             self.persist(reg);
             let _ = self.events.send(Event::WorkspaceUpdated { workspace: changed });
             Some(actions)

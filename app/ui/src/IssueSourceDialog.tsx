@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { isCreateError, listLinearTeams, setIssueSource } from "./bridge";
-import { sourceId, sourceOf } from "./issues";
+import { sourceOf } from "./issues";
 import type { IssueProblem, IssueSource, LinearTeams, WorkspaceInfo } from "./protocol";
 import { useFormDialog } from "./useFormDialog";
 
@@ -56,7 +56,9 @@ export function IssueSourceDialog({ workspace, linked, onSettings, onClose }: Pr
 
   const chosen = list?.teams.find((t) => t.id === team);
   const source: IssueSource | null = tracker === "github" ? { tracker } : chosen ? { tracker, team: chosen } : null;
-  const changes = source !== null && sourceId(source) !== sourceId(now);
+  // As the service has it: the issues of a team with a new key have new names.
+  const teamOf = (s: IssueSource) => (s.tracker === "linear" ? `${s.team.id} ${s.team.key}` : "");
+  const changes = source !== null && teamOf(source) !== teamOf(now);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -79,11 +81,11 @@ export function IssueSourceDialog({ workspace, linked, onSettings, onClose }: Pr
       <form className="dialog issue-source" onSubmit={submit} aria-label={`Issues of ${workspace.name}`}>
         <h2>Issues of {workspace.name}</h2>
         <label className="choice">
-          <input ref={firstRef} type="radio" name="tracker" checked={tracker === "github"} onChange={() => setTracker("github")} />
+          <input ref={now.tracker === "github" ? firstRef : undefined} type="radio" name="tracker" checked={tracker === "github"} onChange={() => setTracker("github")} />
           GitHub, by the folder's repository
         </label>
         <label className="choice">
-          <input type="radio" name="tracker" checked={tracker === "linear"} onChange={() => setTracker("linear")} />
+          <input ref={now.tracker === "linear" ? firstRef : undefined} type="radio" name="tracker" checked={tracker === "linear"} onChange={() => setTracker("linear")} />
           Linear
         </label>
         {tracker === "linear" && !problem && (

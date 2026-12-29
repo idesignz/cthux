@@ -319,8 +319,8 @@ impl RlyehClient {
     }
 
     /// The open issues of a workspace. Takes as long as `gh` does.
-    pub async fn list_issues(&self, workspace: &str) -> Result<IssueList, ApiError> {
-        match self.call(&Request::ListIssues { workspace: workspace.into() }).await? {
+    pub async fn list_issues(&self, workspace: &str, asked: bool) -> Result<IssueList, ApiError> {
+        match self.call(&Request::ListIssues { workspace: workspace.into(), asked }).await? {
             Response::Issues { list } => Ok(list),
             other => Err(ApiError::local(format!("unexpected response to list_issues: {other:?}"))),
         }

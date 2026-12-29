@@ -55,6 +55,24 @@ describe("Linear in the settings", () => {
     expect(onLinear).not.toHaveBeenCalled();
   });
 
+  it("keeps the keyboard, so Esc still closes the dialog", async () => {
+    await show({ state: "not_connected" });
+    vi.mocked(connectLinear).mockResolvedValue(ADA);
+    field().focus();
+    type("lin_api_x");
+    fireEvent.keyDown(field(), { key: "Enter" });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Disconnect" })));
+    fireEvent.click(document.activeElement!);
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+  });
+
+  it("says what it is doing", async () => {
+    await show(ADA);
+    vi.mocked(disconnectLinear).mockReturnValueOnce(new Promise(() => {}));
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(screen.getByRole("status").textContent).toBe("Disconnecting…");
+  });
+
   it("disconnects", async () => {
     await show(ADA);
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));

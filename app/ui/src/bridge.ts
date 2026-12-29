@@ -120,8 +120,8 @@ export const setTidy = (workspace: string, tidy: boolean) => invoke<void>("set_t
 /** Where the repository a session works in is on the web; null if it has none. */
 export const repoAddress = (id: string) => invoke<string | null>("repo_address", { id });
 
-/** The open issues of a workspace. Takes as long as `gh` or Linear does (up to a minute or more). */
-export const listIssues = (workspace: string) => invoke<IssueList>("list_issues", { workspace });
+/** The open issues of a workspace. Takes as long as `gh` or Linear does (up to a minute or more). `asked`: by the user, so macOS may ask for the Linear key again after a no. */
+export const listIssues = (workspace: string, asked: boolean) => invoke<IssueList>("list_issues", { workspace, asked });
 
 /**
  * Types the issue's phrase into session `id`. Resolves to null once it is

@@ -49,6 +49,13 @@ describe("where a workspace's issues come from", () => {
     await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>("Team").value).toBe("t1"));
   });
 
+  it("starts at the present choice, and warns if the team's key has changed", async () => {
+    vi.mocked(listLinearTeams).mockResolvedValue({ teams: [{ ...SHOP, key: "STORE" }] });
+    show({ tracker: "linear", team: SHOP }, 1);
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Linear" }));
+    expect(await screen.findByText("1 session loses the link to its issue. It keeps running.")).toBeTruthy();
+  });
+
   it("without a key it leads to the settings", async () => {
     vi.mocked(listLinearTeams).mockResolvedValue({ teams: [], problem: "signed_out" });
     show();

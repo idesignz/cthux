@@ -145,7 +145,12 @@ async fn handle(svc: &Arc<Service>, req: Request, events: &mut Option<broadcast:
         },
         Request::Status => Response::Status { warnings: svc.warnings() },
         Request::RepoAddress { id } => Response::RepoAddress { url: svc.repo_address(&id).await },
-        Request::ListIssues { workspace } => Response::Issues { list: svc.list_issues(&workspace).await },
+        Request::ListIssues { workspace, asked } => {
+            if asked {
+                svc.work.access.keys.ask_again();
+            }
+            Response::Issues { list: svc.list_issues(&workspace).await }
+        }
         Request::StartIssue { id, key, unsent, replace } => svc.start_issue(&id, &key, unsent, replace.as_deref()).await,
         Request::CreateForIssue { workspace, key, position, parent, anyway } => {
             svc.create_for_issue(&workspace, &key, position, parent.as_deref(), anyway).await

@@ -72,7 +72,11 @@ struct KeyFile(PathBuf);
 
 impl Store for KeyFile {
     fn read(&self) -> Result<Option<Secret>, ()> {
-        Ok(std::fs::read_to_string(&self.0).ok().map(Secret::new))
+        match std::fs::read_to_string(&self.0) {
+            Ok(key) => Ok(Some(Secret::new(key))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(_) => Err(()),
+        }
     }
 
     fn write(&self, key: &Secret) -> Result<(), String> {
@@ -91,7 +95,7 @@ type Found = Result<Secret, KeyProblem>;
 
 #[derive(Default)]
 struct State {
-    /// Never `Denied`: that is asked again.
+    /// `Denied`, too: macOS would ask the user again for every list.
     known: Option<Found>,
     /// Counts the changes: a read that began before one is out of date.
     changes: u64,
@@ -142,6 +146,11 @@ impl Keys {
         found.ok().and_then(|f| f.ok()?.clone()).unwrap_or(Err(KeyProblem::Denied))
     }
 
+    /// The user wants to try again, after a no.
+    pub fn ask_again(&self) {
+        lock(&self.state).known.take_if(|k| *k == Err(KeyProblem::Denied));
+    }
+
     fn read(&self, changes: u64) -> watch::Receiver<Option<Found>> {
         let (tx, rx) = watch::channel(None);
         let (store, state) = (self.store.clone(), self.state.clone());
@@ -153,7 +162,7 @@ impl Keys {
             let mut state = lock(&state);
             if state.changes == changes {
                 state.reading = None;
-                state.known = Some(found.clone()).filter(|f| *f != Err(KeyProblem::Denied));
+                state.known = Some(found.clone());
             }
             drop(state);
             let _ = tx.send(Some(found));
@@ -242,12 +251,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_no_is_asked_again_and_a_missing_key_isnt() {
+    async fn a_no_stands_until_the_user_asks_again() {
         let (store, tx, keys) = asking();
         tx.send(Err(())).unwrap();
         assert_eq!(keys.get().await, Err(KeyProblem::Denied));
+        assert_eq!(keys.get().await, Err(KeyProblem::Denied));
+        assert_eq!(store.reads.load(Ordering::SeqCst), 1, "macOS would ask each time");
+        keys.ask_again();
         tx.send(Ok(None)).unwrap();
         assert_eq!(keys.get().await, Err(KeyProblem::Missing));
+        keys.ask_again();
         assert_eq!(keys.get().await, Err(KeyProblem::Missing));
         assert_eq!(store.reads.load(Ordering::SeqCst), 2);
     }

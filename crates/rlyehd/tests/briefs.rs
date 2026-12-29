@@ -250,7 +250,7 @@ impl Lab {
     /// What the sidebar does every two minutes.
     fn list_issues(&self, issues: &[&Issue], more: bool) -> IssueList {
         std::fs::write(self.path("gh/list.json"), list_page(issues, more)).unwrap();
-        match self.d.ctl().request(&Request::ListIssues { workspace: self.shop.id.clone() }) {
+        match self.d.ctl().request(&Request::ListIssues { workspace: self.shop.id.clone(), asked: false }) {
             Response::Issues { list } => list,
             r => panic!("list issues: {r:?}"),
         }
@@ -1912,7 +1912,7 @@ fn a_git_that_does_not_answer_is_no_missing_repository() {
         let id = lab.claude("landing");
         failing_git(&lab, line);
         assert_eq!(error_text(lab.drop_issue(&id, "#858")), "Couldn't read #858. Git or GitHub didn't answer. Try again in a moment.", "{line}");
-        let list = |lab: &Lab| match lab.d.ctl().request(&Request::ListIssues { workspace: lab.shop.id.clone() }) {
+        let list = |lab: &Lab| match lab.d.ctl().request(&Request::ListIssues { workspace: lab.shop.id.clone(), asked: false }) {
             Response::Issues { list } => list.problem,
             r => panic!("{r:?}"),
         };
@@ -2154,7 +2154,7 @@ fn a_hanging_gh_blocks_nothing() {
     lab.touch("gh/hang");
     std::thread::scope(|s| {
         let drop = s.spawn(|| lab.drop_issue(&id, "#858"));
-        let list = s.spawn(|| lab.d.ctl().request(&Request::ListIssues { workspace: lab.shop.id.clone() }));
+        let list = s.spawn(|| lab.d.ctl().request(&Request::ListIssues { workspace: lab.shop.id.clone(), asked: false }));
         lab.prompt(&other, "work on #858, the page for new customers");
         wait_for("all three to hang", || lab.lines("gh/calls").len() == 3);
         let quick = |what: &str, f: &dyn Fn()| {
@@ -2266,7 +2266,7 @@ fn list_page(issues: &[&Issue], more: bool) -> String {
 fn issue_lists() {
     let lab = Lab::start();
     std::fs::write(lab.path("gh/list.json"), list_page(&[&HERO, &ORDERS], false)).unwrap();
-    let list = |workspace: &str| match lab.d.ctl().request(&Request::ListIssues { workspace: workspace.into() }) {
+    let list = |workspace: &str| match lab.d.ctl().request(&Request::ListIssues { workspace: workspace.into(), asked: false }) {
         Response::Issues { list } => {
             assert_eq!(list.workspace, workspace);
             list
