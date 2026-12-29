@@ -224,7 +224,7 @@ describe("the issue list", () => {
   it("a_problem_without_a_list_says_what_to_do", async () => {
     list.mockResolvedValueOnce(answer("a", [], { problem: "no_tool" }));
     await show();
-    expect(screen.getByText("Install the GitHub CLI (gh) to see issues.")).toBeTruthy();
+    expect(screen.getByText("Install the GitHub CLI (gh) to see issues and pull requests.")).toBeTruthy();
     expect(screen.queryByText("No open issues.")).toBeNull();
   });
 

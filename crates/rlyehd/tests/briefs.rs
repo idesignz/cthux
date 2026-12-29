@@ -2683,6 +2683,27 @@ fn a_pull_request_is_found_by_the_branch() {
     assert!(lab.read("gh/pull-calls").contains("b0=work"));
 }
 
+/// claim: issues.no-gh
+#[test]
+fn pull_requests_are_read_as_soon_as_gh_is_there() {
+    // Only the test makes it look: at the end of a turn, or with a list.
+    let lab = Lab::start_with(&[("CTHUX_PULLS_MS", "3600000")], |_| {});
+    let (gh, away) = (lab.d.stubs().join("gh"), lab.path("gh-away"));
+    std::fs::rename(&gh, &away).unwrap();
+    pull_is(&lab, "OPEN", false);
+    on_branch(&lab, "work");
+    let id = lab.claude("w");
+    lab.move_to(&id, "");
+    lab.stop(&id, "Done.");
+    let said = || std::fs::read_to_string(lab.d.home.0.join("rlyehd.log")).unwrap().matches("can't read pull requests without gh").count();
+    wait_for("the log", || said() == 1);
+    std::fs::rename(&away, &gh).unwrap();
+    assert_eq!(pulls(&lab, &id), []);
+    assert_eq!(lab.list_issues(&[], false).problem, None);
+    wait_for("the pull request", || pulls(&lab, &id) == [(943, "The list".into(), PullState::Open)]);
+    assert_eq!(said(), 1);
+}
+
 #[test]
 fn the_default_branch_has_no_pull_request() {
     let lab = Lab::start_with(&[("CTHUX_PULLS_MS", "100")], |_| {});

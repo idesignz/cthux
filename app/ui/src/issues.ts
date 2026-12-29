@@ -86,7 +86,7 @@ export function problemText(p: IssueProblem, loadedAt: number | null): string {
     case "no_project":
       return "No GitHub repository in this folder.";
     case "no_tool":
-      return "Install the GitHub CLI (gh) to see issues.";
+      return "Install the GitHub CLI (gh) to see issues and pull requests.";
     case "signed_out":
       return "Run gh auth login in a terminal, then refresh.";
     case "failed":

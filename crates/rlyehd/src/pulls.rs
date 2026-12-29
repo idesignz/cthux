@@ -24,7 +24,7 @@ const WITHOUT_TOOL: u32 = 10;
 pub(crate) struct Looks {
     /// The projects that couldn't be asked: said once in the log.
     failing: Mutex<HashSet<(String, String)>>,
-    /// Not before then.
+    /// Not before then. Set since the tool was missed, until it answers.
     pause: Mutex<Option<Instant>>,
 }
 
@@ -95,6 +95,14 @@ impl Service {
         tokio::spawn(async move { svc.look_at_pulls(Some(&id)).await });
     }
 
+    /// The tool has answered: if it was missing, there is no need to wait.
+    pub(crate) fn tool_answered(self: &Arc<Self>) {
+        if self.work.looks.pause.lock().unwrap().take().is_some() {
+            let svc = self.clone();
+            tokio::spawn(async move { svc.look_at_pulls(None).await });
+        }
+    }
+
     /// Asks about the open pull requests of all sessions, or of session
     /// `only`, and about those of the branches they work on.
     pub(crate) async fn look_at_pulls(self: &Arc<Self>, only: Option<&str>) {
@@ -130,10 +138,14 @@ impl Service {
             let (of_branches, known) = match answer {
                 Ok(answer) => {
                     looks.failing.lock().unwrap().remove(&key);
+                    *looks.pause.lock().unwrap() = None;
                     answer
                 }
                 Err(IssueProblem::NoTool) => {
-                    *looks.pause.lock().unwrap() = Some(Instant::now() + every() * WITHOUT_TOOL);
+                    let until = Instant::now() + every() * WITHOUT_TOOL;
+                    if looks.pause.lock().unwrap().replace(until).is_none() {
+                        eprintln!("rlyehd: can't read pull requests without gh");
+                    }
                     return;
                 }
                 Err(why) => {

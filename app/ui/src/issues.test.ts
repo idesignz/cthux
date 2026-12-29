@@ -100,7 +100,7 @@ describe("problem_texts", () => {
   it("says what is wrong and what to do [issues.no-gh]", () => {
     const at = new Date(2026, 11, 23, 14, 3).getTime();
     expect(problemText("no_project", null)).toBe("No GitHub repository in this folder.");
-    expect(problemText("no_tool", null)).toBe("Install the GitHub CLI (gh) to see issues.");
+    expect(problemText("no_tool", null)).toBe("Install the GitHub CLI (gh) to see issues and pull requests.");
     expect(problemText("signed_out", null)).toBe("Run gh auth login in a terminal, then refresh.");
     expect(problemText("failed", at)).toBe("Couldn't load issues. Showing the list from 14:03.");
     expect(problemText("failed", null)).toBe("Couldn't load issues.");
