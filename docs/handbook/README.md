@@ -1,6 +1,6 @@
 # Writing the handbook
 
-The handbook is for people who don't know cthux. It is also a safety net: every claim in it has a test, and `scripts/check.sh` fails without one. Why it is made like this: `docs/superpowers/specs/2026-12-25-handbook-design.md`.
+The handbook is for people who don't know cthux. It is also a safety net: every claim in it has a test, and `scripts/check.sh` fails without one. Why it is made like this: `docs/adr/0008-every-handbook-claim-has-a-test.md`.
 
 A change to what a chapter describes changes the chapter, its test and its pictures in the same pull request.
 

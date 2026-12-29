@@ -26,7 +26,7 @@ You need Rust, Node.js and Xcode 26.
 
 The app is then in `target/release/bundle/macos`. Move it to Applications before you open it.
 
-`scripts/check.sh` runs all tests. `CLAUDE.md` says how the code is laid out and how changes are made; it is written for Claude, but true for people, too. `docs/superpowers` has the designs and plans behind the features.
+`scripts/check.sh` runs all tests. `CLAUDE.md` says how the code is laid out and how changes are made; it is written for Claude, but true for people, too. `docs/adr` has the decisions behind it, and their reasons.
 
 ## Licence
 

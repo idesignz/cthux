@@ -1,4 +1,6 @@
 .superpowers/
+# Only decisions are committed: docs/adr
+docs/superpowers/
 .DS_Store
 /target
 e2e/node_modules/

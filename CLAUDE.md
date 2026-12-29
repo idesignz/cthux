@@ -6,7 +6,7 @@ A Mac app that keeps terminal sessions, mostly Claude Code, on a canvas. A Tauri
 - `app/`: `ui/` (React), `src-tauri/` (Rust shell), `scripts/copy-sidecars.sh` (puts the service into the bundle)
 - `docs/handbook`: the handbook for users. Every claim in it has a test. `e2e/`: those tests, the real UI in a browser against a real service (`crates/cthux-test-bridge`)
 - `helpers/cthux-brief`: Swift, Apple's on-device model
-- `docs/superpowers/specs` and `plans`: designs and plans. `docs/spike`: measured facts (`*-facts.md`) and checklists to try a build (`*-checklist.md`)
+- `docs/adr`: decisions and their reasons. `docs/spike`: measured facts (`*-facts.md`) and checklists to try a build (`*-checklist.md`)
 - `scripts/`: the check, worktrees, signoff builds, releases
 - `app/scripts/licenses.mjs`: the licences of everything in the app. It stops a build on a licence that nobody has looked at
 
@@ -27,11 +27,17 @@ Several sessions build on this Mac, so heavy cargo runs take a lock: `RUST_TEST_
 1. **No work without an issue.** A request in the chat isn't one: if none covers it, `gh issue create` first. Then `git fetch origin` and `gh issue view <N>`. Stop and say so if it is assigned to someone else, or has a worktree (`git worktree list`) or an open PR that isn't yours. All sessions use the same GitHub account, so "assigned to you" can mean another session; go on if the user or your orchestrator gave you the issue.
 2. **Assign yourself** before anything else: `gh issue edit <N> --add-assignee @me`.
 3. **Make a worktree:** `scripts/worktree.sh new <N> <slug>`, and `cd` into the path it prints. Never work in the main checkout; other sessions use it. (The `after-merge` skill is the one exception.) If local `main` and `origin/main` have diverged, the script stops: ask.
-4. **Choose the way:** a bug → `superpowers:systematic-debugging`. Anything else → `superpowers:brainstorming`, which decides whether a spec and a plan are needed. They go into `docs/superpowers`.
+4. **Choose the way:** a bug → `superpowers:systematic-debugging`. Anything else → `superpowers:brainstorming`, which decides whether a spec and a plan are needed. They aren't committed: see "Decisions, not plans".
 5. **Test first** (`superpowers:test-driven-development`). If a chapter in `docs/handbook` describes what you change, change the chapter, its test and its screenshots in the same pull request (`docs/handbook/README.md`).
 6. **Signoff** for every change the user can see or feel: `scripts/signoff.sh up`, then ask the user to try it, and name what to try. Green tests are not a signoff. Fix what they find and run `up` again; its sessions stay. A change nobody can see needs none.
 7. **Open the PR** once they agree: push the branch, `gh pr create` with `Closes #<N>` in the body. Then try the merge: `git fetch origin && git merge --no-commit --no-ff origin/main`, and `git merge --abort`. Read both sides of a conflict, and ask when it isn't trivial.
 8. **After the merge on GitHub:** the `after-merge` skill, right away.
+
+### Decisions, not plans
+
+Only decisions go into git, as ADRs in `docs/adr` (how: its `README.md`). Write one only if the choice is hard to reverse or somebody would miss the reason; it goes into the pull request that carries it out. Never rewrite an accepted one: supersede it.
+
+Specs, plans and other working papers go into `.superpowers/specs` and `.superpowers/plans` of the worktree, which git ignores. This also holds where a skill says to save them in `docs/superpowers` or to commit them. Nothing in git may refer to them.
 
 ### main changes by pull request only
 

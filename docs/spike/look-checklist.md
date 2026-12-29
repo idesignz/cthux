@@ -1,6 +1,6 @@
 # The Cthulhu look: checklist
 
-For the user, in the real app. Design: `docs/superpowers/specs/2026-12-24-cthulhu-look-design.md`.
+For the user, in the real app.
 
 | # | What | How | Expected |
 |---|---|---|---|

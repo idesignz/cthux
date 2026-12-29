@@ -21,7 +21,7 @@ export interface WorkspaceInfo {
   tidy: boolean;
 }
 
-/** Fills `tidy` for an rlyehd from before Plan 5. */
+/** Fills `tidy` for an rlyehd that doesn't know it yet. */
 export function normalizeWorkspace(w: Omit<WorkspaceInfo, "tidy"> & { tidy?: boolean }): WorkspaceInfo {
   return { ...w, tidy: w.tidy ?? false };
 }
@@ -157,7 +157,7 @@ export interface SessionInfo {
   running: Agent | null;
   /** The folder the agent session started in: it resumes there; null if unknown. */
   agent_session_cwd: string | null;
-  /** Milliseconds since the epoch; null in sessions from before Plan 5. */
+  /** Milliseconds since the epoch; null in sessions saved before it existed. */
   created_at: number | null;
   /** Asked in plain text and still open: the session needs you, whatever `state` says (see `shownState`). */
   question: OpenQuestion | null;

@@ -1,4 +1,4 @@
-//! The types of Plan 6: issues in the sidebar and the briefs on cards.
+//! Issues in the sidebar and the briefs on cards.
 
 use serde::{Deserialize, Serialize};
 
