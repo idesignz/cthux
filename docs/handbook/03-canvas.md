@@ -34,7 +34,7 @@ Click a terminal and type. <!-- claim: grid.type --> Click a session in the left
 
 **Full-size** shows one terminal alone, and so does ⌘↩ for the one you are in. Press ⌘↩ to go back to the grid. <!-- claim: grid.full-size -->
 
-Click **Back to canvas** to leave. The canvas is as you left it. <!-- claim: grid.back -->
+Click **Back to canvas** to leave. The canvas is as you left it. <!-- claim: grid.back --> ⌘T leaves the grid, too, and opens the dialog **New session** on the canvas. <!-- claim: grid.new-session -->
 
 ## Start a child session
 

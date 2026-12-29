@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { checkForUpdate, createForIssue, getBriefSettings, homeDir, isCreateError, listSessions, listWorkspaces, notify, sendNotice, setBriefWriter, setUnsent, startIssue, subscribe, termStyle, watchUpdate } from "./bridge";
+import { AlertDialog } from "./AlertDialog";
 import { AppleContext } from "./BriefPanel";
 import { reduceBriefs, type Briefs } from "./briefs";
 import { reduceDialogs, type Dialogs } from "./dialogs";
@@ -26,7 +27,7 @@ import { SessionPanel } from "./SessionPanel";
 import { SettingsDialog } from "./SettingsDialog";
 import { ShowSidebar } from "./ShowSidebar";
 import { hasRemark } from "./SignoffWork";
-import { StartDialog, type Refusal } from "./StartDialog";
+import { StartDialog, UNREAD_MS, type Refusal } from "./StartDialog";
 import { UpdateBadge } from "./UpdateBadge";
 import { UpdateDialog } from "./UpdateDialog";
 import { WorkspaceDialog } from "./WorkspaceDialog";
@@ -116,6 +117,9 @@ export default function App() {
   const liveSize = useLiveSize(mainRef);
   const [sidebarHidden, setSidebarHidden] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "hidden");
   const [wsDialog, setWsDialog] = useState(false);
+  /** What couldn't be made after its dialog was hidden, and why. */
+  const [lateError, setLateError] = useState<{ what: string; why: string } | null>(null);
+  const onLateSession = useCallback((name: string, why: string) => setLateError({ what: `Couldn't start ${name}`, why }), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [update, setUpdate] = useState<UpdateState | null>(null);
   /** The update dialog: the plain question, or an update under way and how it ended. */
@@ -531,9 +535,16 @@ export default function App() {
   const goTo = useCallback((id: string) => goToSessionRef.current(id), []);
   const runAction = useCallback(
     (a: AppAction) => {
-      // The canvas actions do nothing in full-size and in the grid, where there is no canvas.
-      if (a === "new-session") canvasRef.current?.newSession();
-      else if (a === "fit-view") canvasRef.current?.fitView();
+      // In full-size and in the grid there is no canvas: a new session goes back to it, fitting does nothing.
+      if (a === "new-session") {
+        if (!canvasRef.current && !document.querySelector(".overlay")) {
+          flushSync(() => {
+            setFull(null);
+            setGrid(false);
+          });
+        }
+        canvasRef.current?.newSession();
+      } else if (a === "fit-view") canvasRef.current?.fitView();
       else if (a === "toggle-fullsize") toggleFull();
       else if (a === "toggle-sidebar") showSidebar(sidebarHidden);
       else if (a === "settings") openSettings();
@@ -717,7 +728,7 @@ export default function App() {
 
   const term = useMemo(() => (options && engineReady ? { engine, options } : null), [options, engineReady, engine]);
   // A dialog has the keyboard.
-  const active = !wsDialog && !settingsOpen && !updating && !refusal && !toRemove && !asked;
+  const active = !wsDialog && !lateError && !settingsOpen && !updating && !refusal && !toRemove && !asked;
   const home = workspaces.find((w) => w.id === DEFAULT_WORKSPACE_ID)?.folder ?? workspace?.folder ?? "/";
 
   return (
@@ -822,6 +833,7 @@ export default function App() {
               onMoveFailed={onMoveFailed}
               onTidy={onTidy}
               onCreated={onCreated}
+              onLateError={onLateSession}
               onOrchestrator={askOrchestrator}
               onRestart={askRestart}
               onGrid={openGrid}
@@ -858,7 +870,13 @@ export default function App() {
             setWorkspaces((list) => reduceWorkspaces(list, { type: "workspace_added", workspace: w }));
             selectWorkspace(w.id);
           }}
+          onLateError={(name, why) => setLateError({ what: `Couldn't create ${name}`, why })}
         />
+      )}
+      {lateError && (
+        <AlertDialog title={lateError.what} close="Close" unreadMs={UNREAD_MS} onClose={() => setLateError(null)}>
+          <p className="error">{lateError.why}</p>
+        </AlertDialog>
       )}
       {settingsOpen && (
         <SettingsDialog

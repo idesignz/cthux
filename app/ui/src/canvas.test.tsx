@@ -9,7 +9,7 @@ import { LEGEND_KEY } from "./CanvasCorner";
 import { FolderField } from "./FolderField";
 import { CARD, LIVE } from "./layout";
 import { PANEL_WIDTH } from "./MessagePanel";
-import type { BriefInfo, Event, MessageInfo, SessionInfo, WorkspaceInfo } from "./protocol";
+import type { BriefInfo, CreateError, Event, MessageInfo, SessionInfo, WorkspaceInfo } from "./protocol";
 // @ts-expect-error: no @types/node in the app (as in vite.config.ts); vitest stubs CSS imports, even ?raw.
 import { readFileSync } from "node:fs";
 import { fitViewport } from "./view";
@@ -688,6 +688,28 @@ describe("full-size", () => {
     expect(rf.props!.fitView).toBe(false);
     expect(document.querySelector<HTMLElement>(".react-flow__viewport")!.style.transform).toBe(viewport);
     expect(nodeEl("a")!.querySelector(".session-live.selected")).not.toBeNull();
+  });
+
+  it("cmd_t_leaves_full_size_for_the_new_session_dialog", async () => {
+    await renderApp([sess("a"), sess("b", { position: { x: 900, y: 0 } })]);
+    press(cardOf("a"));
+    cmd("Enter");
+    expect(fullView()).not.toBeNull();
+    cmd("t", "KeyT");
+    expect(fullView()).toBeNull();
+    const dialog = screen.getByRole("form", { name: "New session" });
+    await flush();
+    expect(document.activeElement).toBe(within(dialog).getByLabelText("Name"));
+  });
+
+  it("cmd_t_stays_in_full_size_behind_a_dialog", async () => {
+    await renderApp([sess("a")]);
+    press(cardOf("a"));
+    cmd("Enter");
+    fireEvent.click(screen.getByRole("button", { name: /workspace$/ }));
+    cmd("t", "KeyT");
+    expect(fullView()).not.toBeNull();
+    expect(document.querySelectorAll(".overlay")).toHaveLength(1);
   });
 
   it("cmd_enter_without_a_selection_does_nothing", async () => {
@@ -2431,9 +2453,125 @@ describe("canvas fixes", () => {
     await screen.findByRole("listbox");
     fireEvent.keyDown(folder, { key: "Escape", code: "Escape" });
     expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.keyDown(folder, { key: "Escape", code: "Escape", repeat: true });
+    fireEvent.keyUp(folder, { key: "Escape", code: "Escape" });
     expect(screen.queryByRole("form", { name: "New session" })).not.toBeNull();
     fireEvent.keyDown(folder, { key: "Escape", code: "Escape" });
+    fireEvent.keyUp(folder, { key: "Escape", code: "Escape" });
     expect(screen.queryByRole("form", { name: "New session" })).toBeNull();
+  });
+
+  describe.each([
+    {
+      form: "New session",
+      open: () => cmd("t", "KeyT"),
+      pending: () => {
+        let [finish, fail] = [(_: SessionInfo) => {}, (_: CreateError) => {}];
+        vi.mocked(createSession).mockReturnValueOnce(new Promise((ok, no) => ([finish, fail] = [ok, no])));
+        return { finish: () => finish(sess("c1", { name: "kid" })), fail: (e: CreateError) => fail(e) };
+      },
+      failed: "Couldn't start kid",
+    },
+    {
+      form: "New workspace",
+      open: () => fireEvent.click(screen.getByRole("button", { name: /workspace$/ })),
+      pending: () => {
+        let [finish, fail] = [(_: WorkspaceInfo) => {}, (_: CreateError) => {}];
+        vi.mocked(createWorkspace).mockReturnValueOnce(new Promise((ok, no) => ([finish, fail] = [ok, no])));
+        return { finish: () => finish({ id: "w9", name: "kid", folder: "/h", tidy: false }), fail: (e: CreateError) => fail(e) };
+      },
+      failed: "Couldn't create kid",
+    },
+  ])("$form", ({ form, open, pending, failed }) => {
+    // Taking away what has the focus makes jsdom ask for a frame, on setTimeout: never run, it would hold up those of every later test.
+    afterEach(() => {
+      cleanup();
+      if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
+      vi.useRealTimers();
+    });
+    const dialog = () => screen.queryByRole("form", { name: form });
+    const button = (name: string) => within(dialog()!).queryByRole<HTMLButtonElement>("button", { name });
+    const pass = (ms: number) => act(async () => void vi.advanceTimersByTime(ms));
+    const esc = (type: "keyDown" | "keyUp", repeat = false) =>
+      fireEvent[type](within(dialog()!).getByLabelText("Name"), { key: "Escape", code: "Escape", repeat });
+    /** Create is pressed, and no answer comes. */
+    const wait = async () => {
+      await renderApp([sess("a")]);
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const answer = pending();
+      open();
+      fireEvent.change(within(dialog()!).getByLabelText("Name"), { target: { value: "kid" } });
+      fireEvent.click(button("Create")!);
+      await pass(0);
+      return answer;
+    };
+    const current = () => screen.getByRole("navigation", { name: "Workspaces and sessions" }).querySelector('[aria-current="true"]')!.textContent;
+
+    it("esc_closes_when_it_is_released", async () => {
+      await renderApp([sess("a")]);
+      open();
+      // Pressed elsewhere, or held since before it opened.
+      esc("keyUp");
+      esc("keyDown", true);
+      esc("keyUp");
+      expect(dialog()).not.toBeNull();
+      esc("keyDown");
+      esc("keyDown", true);
+      expect(dialog()).not.toBeNull();
+      esc("keyUp");
+      expect(dialog()).toBeNull();
+    });
+
+    it("it_can_be_hidden_after_15_seconds [session.hide]", async () => {
+      const { finish } = await wait();
+      const before = current();
+      await pass(14_900);
+      expect(button("Hide")).toBeNull();
+      expect(button("Cancel")!.disabled).toBe(true);
+      await pass(100);
+      expect(button("Cancel")).toBeNull();
+      fireEvent.click(button("Hide")!);
+      expect(dialog()).toBeNull();
+      // It comes as an event; you are somewhere else by now.
+      await act(async () => finish());
+      expect(current()).toBe(before);
+      expect(document.querySelector(".react-flow__node .selected")).toBeNull();
+      expect(document.querySelector(".overlay")).toBeNull();
+    });
+
+    it.each([
+      ["Esc", () => (esc("keyDown"), esc("keyUp"))],
+      ["a click outside", () => fireEvent.mouseDown(document.querySelector(".overlay")!)],
+    ])("then_it_closes_with: %s", async (_name, close) => {
+      await wait();
+      close();
+      expect(dialog()).not.toBeNull();
+      await pass(15_000);
+      close();
+      expect(dialog()).toBeNull();
+    });
+
+    it("a_failure_after_hiding_is_told [session.hide-failed]", async () => {
+      const { fail } = await wait();
+      await pass(15_000);
+      fireEvent.click(button("Hide")!);
+      await act(async () => fail({ code: "spawn_failed", message: "No room.", suggestion: null }));
+      const told = screen.getByRole("dialog", { name: failed });
+      expect(told.textContent).toContain("No room.");
+      fireEvent.click(within(told).getByRole("button", { name: "Close" }));
+      expect(document.querySelector(".overlay")).toBeNull();
+    });
+
+    it("each_try_waits_15_seconds_again", async () => {
+      const { fail } = await wait();
+      await pass(15_000);
+      await act(async () => fail({ code: "spawn_failed", message: "No room.", suggestion: null }));
+      expect(button("Cancel")!.disabled).toBe(false);
+      pending();
+      fireEvent.click(button("Create")!);
+      await pass(14_900);
+      expect(button("Hide")).toBeNull();
+    });
   });
 });
 

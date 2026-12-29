@@ -219,6 +219,27 @@ it("cmd_enter_goes_full_size_and_back_to_the_grid", async () => {
   expect(selected()).toBe("b");
 });
 
+it("cmd_t_leaves_the_grid_for_the_new_session_dialog", async () => {
+  await open(sess("a"), sess("b"));
+  await click("Grid");
+  await cmd("t");
+  expect(tiles()).toEqual([]);
+  expect(document.querySelector(".react-flow")).not.toBeNull();
+  expect(screen.queryByRole("form", { name: "New session" })).not.toBeNull();
+});
+
+it("cmd_t_in_full_size_goes_to_the_canvas_even_from_the_grid", async () => {
+  await open(sess("a"), sess("b"));
+  await click("Grid");
+  await press(tile("b")!.querySelector(".live-header")!);
+  await cmd("Enter");
+  expect(full()).not.toBeNull();
+  await cmd("t");
+  expect(full()).toBeNull();
+  expect(document.querySelector(".react-flow")).not.toBeNull();
+  expect(screen.queryByRole("form", { name: "New session" })).not.toBeNull();
+});
+
 it("a_session_that_ends_full_size_leads_back_to_the_grid", async () => {
   await open(sess("a"), sess("b"));
   await click("Grid");
@@ -284,11 +305,9 @@ it("a_notice_is_not_typed_into_the_tile_in_use", async () => {
   expect(vi.mocked(sendNotice).mock.calls).toEqual([["lead", false]]);
 });
 
-it("cmd_0_and_cmd_t_do_nothing", async () => {
+it("cmd_0_does_nothing", async () => {
   await open(sess("a"));
   await click("Grid");
   await cmd("0");
-  await cmd("t");
   expect(tiles()).toEqual(["a"]);
-  expect(document.querySelector(".overlay")).toBeNull();
 });

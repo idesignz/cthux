@@ -342,6 +342,7 @@ describe("new session", () => {
     fireEvent.keyDown(document.activeElement!, { key: "1", code: "Digit1", metaKey: true });
     expect(field()!.value).toBe(PREFILLED);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    fireEvent.keyUp(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("form", { name: "New session" })).toBeNull();
   });
 
@@ -528,6 +529,10 @@ describe("switching it", () => {
     // Where the focus is: the dialog has the keyboard.
     expect(dialog().contains(document.activeElement)).toBe(true);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    // Held, its repeats must not reach the terminal behind.
+    fireEvent.keyDown(document.activeElement!, { key: "Escape", repeat: true });
+    expect(dialog()).toBeTruthy();
+    fireEvent.keyUp(document.activeElement!, { key: "Escape" });
     gone();
     expect(setOrchestrator).not.toHaveBeenCalled();
   });
@@ -576,6 +581,7 @@ describe("switching it", () => {
     await click("Make orchestrator");
     await click("Make orchestrator");
     fireEvent.keyDown(dialog(), { key: "Escape" });
+    fireEvent.keyUp(dialog(), { key: "Escape" });
     expect(setOrchestrator).toHaveBeenCalledTimes(1);
     await act(async () => fail({ code: "bad_request", message: "The instructions are longer than 8,000 characters.", suggestion: null }));
     expect(within(dialog()).getByText("The instructions are longer than 8,000 characters.")).toBeTruthy();

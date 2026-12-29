@@ -602,6 +602,18 @@ test("from the grid back to the canvas [grid.back]", async ({ cthux }) => {
   expect(await places()).toEqual(before);
 });
 
+test("⌘T in the grid [grid.new-session]", async ({ cthux }) => {
+  await family(cthux, ["docs", "build"]);
+  await button(cthux, "Grid").click();
+  await expect(cthux.page.locator(".grid-tile")).toHaveCount(3);
+  await cthux.page.keyboard.press("Meta+t");
+  await expect(cthux.page.locator(".grid-tile")).toHaveCount(0);
+  await expect(cthux.card("docs")).toBeVisible();
+  const form = cthux.page.getByRole("form", { name: "New session" });
+  await expect(form.getByRole("heading")).toHaveText("New session");
+  await expect(form.getByLabel("Name")).toBeFocused();
+});
+
 test("the legend [canvas.legend]", async ({ cthux }) => {
   await family(cthux, ["docs"]);
   const legend = cthux.page.locator(".legend");
