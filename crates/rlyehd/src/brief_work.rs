@@ -644,6 +644,7 @@ impl Service {
         };
         let (issues, more, problem) = match read.await {
             Ok((folder, issues, more)) => {
+                self.tool_answered();
                 if !more {
                     self.feed_list(workspace, folder, &issues, at);
                 }

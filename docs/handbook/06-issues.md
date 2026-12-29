@@ -15,7 +15,7 @@ In this chapter you give the GitHub issues of a project to your sessions, and fo
 
 cthux reads the issues with `gh`, GitHub's own program for the terminal. If it can't, the list says why: <!-- no claim -->
 
-- **Install the GitHub CLI (gh) to see issues.** `gh` is missing on your Mac. <!-- claim: issues.no-gh -->
+- **Install the GitHub CLI (gh) to see issues and pull requests.** `gh` is missing on your Mac. Once it is installed, click ⟳: cthux then reads both. <!-- claim: issues.no-gh -->
 - **Run gh auth login in a terminal, then refresh.** `gh` doesn't know your GitHub account yet. <!-- claim: issues.signed-out -->
 - **No GitHub repository in this folder.** The workspace's folder doesn't belong to a project on GitHub. <!-- claim: issues.no-repository -->
 
