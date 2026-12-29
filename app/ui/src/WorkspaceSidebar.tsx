@@ -37,6 +37,9 @@ interface Props {
   onShowSession: (sessionId: string) => void;
   onIssuePress: (e: PointerEvent, issue: IssueInfo) => void;
   onSettings: () => void;
+  onIssueSource: (workspace: string) => void;
+  /** Changes when the Linear key has. */
+  linearAt: number;
   /** A version there is to update to; null: none is known. */
   newVersion: string | null;
   onUpdate: () => void;
@@ -47,7 +50,7 @@ interface Props {
 }
 
 /** The left menu: what waits for you, every session, and the shown workspace's issues. */
-export function WorkspaceSidebar({ workspaces, sessions, selected, session, status, briefs, waiting, waitingKnown, switches, hasNext, onNext, onSelect, onAdd, onRemove, onGoTo, onShowSession, onIssuePress, onSettings, newVersion, onUpdate, hidden, onHide, hideRef }: Props) {
+export function WorkspaceSidebar({ workspaces, sessions, selected, session, status, briefs, waiting, waitingKnown, switches, hasNext, onNext, onSelect, onAdd, onRemove, onGoTo, onShowSession, onIssuePress, onSettings, onIssueSource, linearAt, newVersion, onUpdate, hidden, onHide, hideRef }: Props) {
   const shown = workspaces.find((w) => w.id === selected);
   return (
     // Not displayed, nothing in it can take the focus.
@@ -83,7 +86,7 @@ export function WorkspaceSidebar({ workspaces, sessions, selected, session, stat
       </button>
       {status && <p className="hint status">{status.message}</p>}
       {status?.details && <p className="hint details">{status.details}</p>}
-      {shown && <IssueList workspace={shown} sessions={sessions} briefs={briefs} onShow={onShowSession} onPress={onIssuePress} />}
+      {shown && <IssueList workspace={shown} sessions={sessions} briefs={briefs} onShow={onShowSession} onPress={onIssuePress} onSource={onIssueSource} onSettings={onSettings} linearAt={linearAt} />}
       <footer className="sidebar-footer">
         <button type="button" className="settings-button" title="Settings (⌘,)" onMouseDown={(e) => e.preventDefault()} onClick={onSettings}>
           <span aria-hidden="true">⚙</span> Settings

@@ -4,6 +4,7 @@ import type { Locator } from "@playwright/test";
 import { box } from "../support/canvas.ts";
 import { capture } from "../support/capture.ts";
 import { fixTimes, issueUrl, Project, pullUrl, type Issue } from "../support/issues.ts";
+import { KEY, Linear, type LinearIssue } from "../support/linear.ts";
 import { panelOf } from "../support/orchestrators.ts";
 import { APPLE_OFF } from "../support/settings.ts";
 import { expect, test, type Cthux } from "../support/test.ts";
@@ -496,4 +497,145 @@ test("a notification of the merge [pr.merged-notice]", async ({ cthux, claude })
   // The end of a turn is one of the times when cthux asks GitHub.
   await claude("fix-footer").stops("Merged.");
   await expect.poll(() => cthux.recorded().notices).toEqual([{ title: "fix-footer: PR #21 is merged", body: "Add links to the footer" }]);
+});
+
+const CART: LinearIssue = { n: 12, title: "Links in the footer", mine: true };
+const TEAM: LinearIssue[] = [{ n: 14, title: "Search finds nothing", mine: false }, { n: 11, title: "New website", subs: [1, 3] }, CART];
+const settingsDialog = (cthux: Cthux) => cthux.page.getByRole("dialog", { name: "Settings" });
+const source = (cthux: Cthux) => cthux.page.getByRole("form", { name: "Issues of Website" });
+const linearIssue = (cthux: Cthux, n: number) => list(cthux).getByRole("listitem").filter({ has: cthux.page.getByText(`WEB-${n}`, { exact: true }) });
+
+/** The workspace Website with the issues of the team WEB. */
+async function withLinear(cthux: Cthux) {
+  const project = await Project.open(cthux, ALL);
+  const linear = await Linear.with(cthux, TEAM);
+  await linear.use(project.workspace);
+  await expect(linearIssue(cthux, 12)).toBeVisible();
+  return { project, linear };
+}
+
+async function dropLinear(cthux: Cthux, n: number, to: { x: number; y: number }) {
+  await linearIssue(cthux, n).hover();
+  await cthux.page.mouse.down();
+  await cthux.page.mouse.move(to.x, to.y, { steps: 5 });
+  await expect(cthux.page.locator(".drag-image")).toContainText(`WEB-${n}`);
+  await cthux.page.mouse.up();
+}
+
+const middle = async (of: Locator) => {
+  const box = (await of.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+test("connect Linear and choose a team [linear.field, linear.connect, linear.choose, linear.choose-team, linear.list, linear.kept]", async ({ cthux }) => {
+  await Project.open(cthux, ALL);
+  await Linear.with(cthux, TEAM);
+  await cthux.page.keyboard.press("Meta+,");
+  const field = settingsDialog(cthux).getByLabel("Linear API key");
+  await expect(field).toHaveAttribute("placeholder", "API key");
+  await field.click();
+  await cthux.page.keyboard.type(KEY);
+  await button(settingsDialog(cthux), "Connect").click();
+  await expect(settingsDialog(cthux)).toContainText("Connected as Robin Example, Example.");
+  await capture(settingsDialog(cthux).locator(".setting").filter({ hasText: "Linear" }), "linear-settings");
+  await button(settingsDialog(cthux), "Close").click();
+
+  const from = button(list(cthux), "Issues from GitHub");
+  await expect(from).toHaveText("GitHub");
+  await from.click();
+  await source(cthux).getByRole("radio", { name: "Linear" }).click();
+  await source(cthux).getByLabel("Team").selectOption({ label: "WEB · Website" });
+  await capture(source(cthux), "linear-source");
+  await button(source(cthux), "Save").click();
+  await expect(source(cthux)).toHaveCount(0);
+  await expect(button(list(cthux), "Issues from Linear WEB")).toHaveText("Linear WEB");
+  await expect(linearIssue(cthux, 14)).toContainText("Search finds nothing");
+  await expect(issue(cthux, 14)).toHaveCount(0);
+  await cthux.reload();
+  await cthux.workspace("Website").click();
+  await expect(linearIssue(cthux, 14)).toBeVisible();
+});
+
+test("Linear for a folder without a repository [linear.use]", async ({ cthux }) => {
+  await cthux.folder("notes");
+  await cthux.invoke("create_workspace", { name: "Website", folder: "~/notes" });
+  await cthux.workspace("Website").click();
+  await expect(list(cthux)).toContainText("No GitHub repository in this folder.");
+  await button(list(cthux), "Use Linear…").click();
+  await expect(source(cthux)).toBeVisible();
+});
+
+test("yours come first [linear.mine]", async ({ cthux }) => {
+  await withLinear(cthux);
+  await expect(list(cthux).locator(".issue-num")).toHaveText(["WEB-12", "WEB-14", "WEB-11"]);
+  await expect(linearIssue(cthux, 12).getByRole("img", { name: "Assigned to you" })).toBeVisible();
+  await expect(list(cthux).getByRole("img", { name: "Assigned to you" })).toHaveCount(1);
+  await expect(linearIssue(cthux, 11)).toContainText("1/3");
+  await cthux.page.mouse.move(700, 700);
+  await capture(list(cthux), "linear-list");
+});
+
+test("start on an issue from Linear [linear.drop, linear.drop-canvas]", async ({ cthux }) => {
+  const { project } = await withLinear(cthux);
+  await project.session("fix-footer");
+  await dropLinear(cthux, 12, await middle(cthux.card("fix-footer")));
+  await expect.poll(() => project.typed("fix-footer")).toBe("work on linear issue WEB-12\n");
+  await expect(issueOnCard(cthux, "fix-footer")).toContainText("WEB-12");
+  const card = (await cthux.card("fix-footer").boundingBox())!;
+  await dropLinear(cthux, 14, { x: card.x + card.width / 2, y: card.y + card.height + 150 });
+  await expect(cthux.card("web-14")).toBeVisible();
+  await expect.poll(() => project.prompt("web-14")).toBe("work on linear issue WEB-14");
+});
+
+test("cthux notices an issue from Linear [linear.phrase, linear.folder, linear.mention]", async ({ cthux, claude }) => {
+  const { project } = await withLinear(cthux);
+  await project.session("told");
+  await claude("told").works("work on WEB-12");
+  await expect(issueOnCard(cthux, "told")).toContainText("WEB-12");
+  await cthux.folder("website/web-14-search");
+  await project.session("placed", { cwd: "~/website/web-14-search" });
+  await expect(issueOnCard(cthux, "placed")).toContainText("WEB-14");
+  await project.session("asked");
+  await claude("asked").works("Then look at WEB-11.");
+  await openBrief(cthux, "asked");
+  await expect(brief(cthux)).toContainText("Mentions WEB-11. Link it?");
+});
+
+test("a small key is no issue [linear.small]", async ({ cthux, claude }) => {
+  const { project } = await withLinear(cthux);
+  await project.session("asked");
+  await claude("asked").works("Ask web-11 to wait, and look at WEB-14.");
+  await openBrief(cthux, "asked");
+  await expect(brief(cthux)).toContainText("Mentions WEB-14. Link it?");
+});
+
+test("back to GitHub [linear.change]", async ({ cthux, claude }) => {
+  const { project } = await withLinear(cthux);
+  await project.session("told");
+  await claude("told").works("work on WEB-12");
+  await expect(issueOnCard(cthux, "told")).toContainText("WEB-12");
+  await button(list(cthux), "Issues from Linear WEB").click();
+  await source(cthux).getByRole("radio", { name: "GitHub, by the folder's repository" }).click();
+  await expect(source(cthux)).toContainText("1 session loses the link to its issue. It keeps running.");
+  await button(source(cthux), "Save").click();
+  await expect(issue(cthux, 12)).toBeVisible();
+  await expect(cthux.card("told")).toBeVisible();
+  await expect(issueOnCard(cthux, "told")).toHaveCount(0);
+});
+
+test("why there are no issues from Linear [linear.no-key, linear.refused, linear.team-gone]", async ({ cthux }) => {
+  const { linear } = await withLinear(cthux);
+  const refresh = button(list(cthux), "Refresh issues");
+  await linear.refuses(true);
+  await refresh.click();
+  await expect(list(cthux)).toContainText("Linear doesn't accept the key any more. Enter a new one in Settings.");
+  await linear.refuses(false);
+  await linear.teamGone();
+  await refresh.click();
+  await expect(list(cthux)).toContainText("Linear doesn't show this team to you. Choose another one.");
+  await cthux.invoke("disconnect_linear");
+  await refresh.click();
+  await expect(list(cthux)).toContainText("Connect Linear in Settings to see issues.");
+  await button(list(cthux), "Open settings").click();
+  await expect(settingsDialog(cthux)).toBeVisible();
 });

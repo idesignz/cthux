@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { issueRows, problemText } from "./issues";
-import { normalizeBrief, type IssueInfo, type SessionInfo } from "./protocol";
+import { normalizeBrief, type IssueInfo, type IssueSource, type SessionInfo } from "./protocol";
 import type { Briefs } from "./briefs";
 
 let t = 1000;
@@ -93,6 +93,32 @@ describe("issueRows", () => {
     const sessions = [sess("a"), sess("b"), sess("c"), sess("d")];
     const rows = issueRows(list, new Set(), "", briefs, sessions);
     expect(rows.map((r) => r.sessions.map((s) => s.id))).toEqual([["a", "b"], ["c"]]);
+  });
+});
+
+describe("issues_of_linear", () => {
+  const issue = (n: number, title: string, more: Partial<IssueInfo> = {}): IssueInfo => ({ key: `SHOP-${n}`, title, url: "", updated_at: "", ...more });
+  const keys = (list: IssueInfo[], search = "") => issueRows(list, new Set(), search, new Map(), []).map((r) => r.issue.key);
+
+  it("are found by number, key and title", () => {
+    const list = [issue(754, "Cart"), issue(75, "Footer"), issue(12, "Search 754")];
+    expect(keys(list, "75")).toEqual(["SHOP-754", "SHOP-75", "SHOP-12"]);
+    expect(keys(list, "shop-75")).toEqual(["SHOP-754", "SHOP-75"]);
+    expect(keys(list, "footer")).toEqual(["SHOP-75"]);
+  });
+
+  it("yours come first, also as a sub-issue", () => {
+    const list = [issue(1, "A"), issue(2, "B", { mine: true }), issue(3, "C"), issue(4, "D"), issue(5, "E", { mine: true, parent: "SHOP-4" })];
+    expect(keys(list)).toEqual(["SHOP-2", "SHOP-4", "SHOP-1", "SHOP-3"]);
+  });
+
+  it("say what is wrong in Linear's words [linear.denied]", () => {
+    const linear: IssueSource = { tracker: "linear", team: { id: "t", key: "SHOP", name: "Webshop" } };
+    expect(problemText("signed_out", null, linear)).toBe("Connect Linear in Settings to see issues.");
+    expect(problemText("key_refused", null, linear)).toBe("Linear doesn't accept the key any more. Enter a new one in Settings.");
+    expect(problemText("key_denied", null, linear)).toBe("macOS didn't give cthux the Linear key. Refresh to try again.");
+    expect(problemText("team_gone", null, linear)).toBe("Linear doesn't show this team to you. Choose another one.");
+    expect(problemText("failed", null, linear)).toBe("Couldn't load issues.");
   });
 });
 

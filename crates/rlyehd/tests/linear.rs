@@ -321,7 +321,6 @@ fn a_drop_during_the_change_types_nothing() {
 
 // ---- working with its issues ----
 
-/// claim: linear.drop
 #[test]
 fn a_drop_types_the_phrase_and_links() {
     let lab = Lab::with_shop();
@@ -397,6 +396,7 @@ fn a_long_list_is_read_in_pages_and_uncountable_subs_arent_counted() {
     assert_eq!(first(lab.issues()), None);
 }
 
+/// claim: linear.pulls
 #[test]
 fn pull_requests_are_still_found_on_github() {
     let lab = Lab::with_shop();

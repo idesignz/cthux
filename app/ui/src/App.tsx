@@ -19,6 +19,7 @@ import { NeedsYouNotifier } from "./notify";
 import { loadGridPerRow, loadPerRow, saveGridPerRow, savePerRow } from "./perRow";
 import { DEFAULT_WORKSPACE_ID, type BriefSettings, type BriefWriter, type Event, type IssueInfo, type MessageInfo, type Pos, type SessionInfo, type UpdateState, type WorkspaceInfo } from "./protocol";
 import { confirmMoves, dropMoves, reduce, serviceUnreachable, shownState, withMoves, type Moves, type Status } from "./sessions";
+import { IssueSourceDialog } from "./IssueSourceDialog";
 import { RemoveWorkspaceDialog } from "./RemoveWorkspaceDialog";
 import { OrchestratorDialog } from "./OrchestratorDialog";
 import { RestartDialog } from "./RestartDialog";
@@ -121,6 +122,10 @@ export default function App() {
   const [lateError, setLateError] = useState<{ what: string; why: string } | null>(null);
   const onLateSession = useCallback((name: string, why: string) => setLateError({ what: `Couldn't start ${name}`, why }), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** The workspace whose issue source is being chosen. */
+  const [choosingFor, setChoosingFor] = useState<string | null>(null);
+  /** Goes up when the Linear key has changed. */
+  const [linearAt, setLinearAt] = useState(0);
   const [update, setUpdate] = useState<UpdateState | null>(null);
   /** The update dialog: the plain question, or an update under way and how it ended. */
   const [updating, setUpdating] = useState<"asked" | "trying" | null>(null);
@@ -728,7 +733,8 @@ export default function App() {
 
   const term = useMemo(() => (options && engineReady ? { engine, options } : null), [options, engineReady, engine]);
   // A dialog has the keyboard.
-  const active = !wsDialog && !lateError && !settingsOpen && !updating && !refusal && !toRemove && !asked;
+  const choosing = workspaces.find((w) => w.id === choosingFor);
+  const active = !wsDialog && !lateError && !settingsOpen && !choosing && !updating && !refusal && !toRemove && !asked;
   const home = workspaces.find((w) => w.id === DEFAULT_WORKSPACE_ID)?.folder ?? workspace?.folder ?? "/";
 
   return (
@@ -754,6 +760,8 @@ export default function App() {
         onShowSession={showSession}
         onIssuePress={drag.press}
         onSettings={openSettings}
+        onIssueSource={setChoosingFor}
+        linearAt={linearAt}
         hidden={sidebarHidden}
         onHide={() => showSidebar(false)}
         hideRef={hideRef}
@@ -878,6 +886,17 @@ export default function App() {
           <p className="error">{lateError.why}</p>
         </AlertDialog>
       )}
+      {choosing && (
+        <IssueSourceDialog
+          workspace={choosing}
+          linked={sessions.filter((s) => (s.workspace ?? DEFAULT_WORKSPACE_ID) === choosing.id && briefs.get(s.id)?.issue).length}
+          onSettings={() => {
+            setChoosingFor(null);
+            setSettingsOpen(true);
+          }}
+          onClose={() => setChoosingFor(null)}
+        />
+      )}
       {settingsOpen && (
         <SettingsDialog
           perRow={perRow}
@@ -894,6 +913,7 @@ export default function App() {
           onEngine={pickEngine}
           settings={settings}
           onWriter={onWriter}
+          onLinear={() => setLinearAt((n) => n + 1)}
           update={update}
           onCheck={checkForUpdate}
           onUpdate={() => {

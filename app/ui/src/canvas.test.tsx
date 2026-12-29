@@ -97,6 +97,7 @@ vi.mock("./bridge", () => ({
   openLink: vi.fn(),
   notify: vi.fn(async () => {}),
   listIssues: vi.fn(async (workspace: string) => ({ workspace, issues: [] })),
+  getLinear: vi.fn(async () => ({ state: "not_connected" })),
   getBriefSettings: vi.fn(async () => ({ writer: "apple", apple_problem: null })),
   setBriefWriter: vi.fn(async () => {}),
   acceptSuggestion: vi.fn(async () => {}),

@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { capture } from "../support/capture.ts";
+import { KEY, Linear } from "../support/linear.ts";
 import { APPLE, programGets, result, shell } from "../support/settings.ts";
 import { panelOf } from "../support/orchestrators.ts";
 import { expect, test, type Cthux } from "../support/test.ts";
@@ -439,4 +440,16 @@ test("full-size goes to another workspace [shortcuts.full-size-jump]", async ({ 
   await expect(cthux.workspace("Website")).toHaveAttribute("aria-current", "true");
   await cthux.typeInTerminal("echo $CTHUX_NAME > ~/result\n");
   await result(cthux).toBe("docs\n");
+});
+
+test("connect and disconnect Linear [settings.linear, settings.linear-disconnect]", async ({ cthux }) => {
+  await Linear.with(cthux, []);
+  await openSettings(cthux);
+  const field = settings(cthux).getByLabel("Linear API key");
+  await field.fill(KEY);
+  await settings(cthux).getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(settings(cthux)).toContainText("Connected as Robin Example, Example.");
+  await settings(cthux).getByRole("button", { name: "Disconnect" }).click();
+  await expect(field).toBeVisible();
+  await expect(cthux.invoke("get_linear")).resolves.toEqual({ state: "not_connected" });
 });

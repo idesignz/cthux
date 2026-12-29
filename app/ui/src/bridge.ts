@@ -13,6 +13,9 @@ import {
   type CreateError,
   type Event,
   type IssueList,
+  type IssueSource,
+  type LinearStatus,
+  type LinearTeams,
   type OrchestratorText,
   type Pos,
   type SessionInfo,
@@ -117,7 +120,7 @@ export const setTidy = (workspace: string, tidy: boolean) => invoke<void>("set_t
 /** Where the repository a session works in is on the web; null if it has none. */
 export const repoAddress = (id: string) => invoke<string | null>("repo_address", { id });
 
-/** The open issues of a workspace's repository. Takes as long as `gh` does (up to a minute or more). */
+/** The open issues of a workspace. Takes as long as `gh` or Linear does (up to a minute or more). */
 export const listIssues = (workspace: string) => invoke<IssueList>("list_issues", { workspace });
 
 /**
@@ -161,6 +164,15 @@ export const setBriefWriter = (writer: BriefWriter) => invoke<void>("set_brief_w
 
 /** Which model writes the briefs, and why Apple's can't be used, if so. */
 export const getBriefSettings = () => invoke<BriefSettings>("get_brief_settings");
+
+/** Keeps the key if Linear accepts it, and says whose it is or why not. Rejects with a `CreateError` if it can't be kept. */
+export const connectLinear = (key: string) => invoke<LinearStatus>("connect_linear", { key });
+export const getLinear = () => invoke<LinearStatus>("get_linear");
+export const disconnectLinear = () => invoke<void>("disconnect_linear");
+export const listLinearTeams = () => invoke<LinearTeams>("list_linear_teams");
+
+/** Another source makes the workspace's sessions forget their issues. */
+export const setIssueSource = (workspace: string, source: IssueSource) => invoke<void>("set_issue_source", { workspace, source });
 
 /** Folder completions for `input`; a relative `input` starts at `base`. */
 export const completePath = (input: string, base: string) => invoke<PathCompletion>("complete_path", { input, base });
