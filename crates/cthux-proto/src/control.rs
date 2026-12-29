@@ -6,7 +6,7 @@ use std::path::PathBuf;
 /// The control API's version (`Response::Version::proto`). Changes to it
 /// stay additive: new requests, responses and events; old ones keep their
 /// shape.
-pub const CONTROL_PROTO_VERSION: u16 = 19;
+pub const CONTROL_PROTO_VERSION: u16 = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -416,6 +416,14 @@ pub enum Request {
     /// Keeps the key if Linear accepts it; the one before it stays otherwise.
     /// Answered with `Response::Linear`.
     ConnectLinear { key: Secret },
+    /// Answered with `Response::Linear`.
+    GetLinear,
+    /// Forgets the key. Workspaces keep their team.
+    DisconnectLinear,
+    /// Answered with `Response::LinearTeams`.
+    ListLinearTeams,
+    /// Another tracker or team: the workspace's sessions lose their issues.
+    SetIssueSource { workspace: String, source: IssueSource },
     /// Orchestrator `by` marks the session called `name`, for which it
     /// decides, as done, or not.
     MarkChild { by: String, name: String, done: bool },
@@ -529,6 +537,12 @@ pub enum Response {
     Blocked { blocked: Blocked },
     Briefs { briefs: Vec<BriefInfo> },
     BriefSettings { settings: BriefSettings },
+    Linear { status: LinearStatus },
+    LinearTeams {
+        teams: Vec<LinearTeam>,
+        #[serde(default)]
+        problem: Option<IssueProblem>,
+    },
     /// `fixed`: cthux's own part; `prefilled`: the instructions after it,
     /// unless the user edits them.
     OrchestratorText { fixed: String, prefilled: String },
@@ -549,7 +563,7 @@ pub enum Event {
     SessionAdded { session: SessionInfo },
     SessionRemoved { id: String },
     WorkspaceAdded { workspace: WorkspaceInfo },
-    /// A workspace changed (its `tidy` flag); upsert by id.
+    /// A workspace changed (`tidy`, `issues`); upsert by id.
     WorkspaceUpdated { workspace: WorkspaceInfo },
     /// Comes after the `SessionRemoved` of each of its sessions.
     WorkspaceRemoved { id: String },

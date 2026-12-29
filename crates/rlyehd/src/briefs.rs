@@ -796,6 +796,19 @@ impl BriefBook {
         actions
     }
 
+    /// The session's issues come from somewhere else now: those it had mean
+    /// nothing any more. An answer to a lookup from before comes too late.
+    pub fn forget_issue(&mut self, id: &str) -> Vec<Action> {
+        let actions = self.change(id, |e| {
+            (e.suggestion, e.task) = (None, None);
+            e.unlinked.clear();
+            e.dismissed.clear();
+            if e.issue.is_some() { e.unlink(id) } else { vec![] }
+        });
+        self.decide(id);
+        actions
+    }
+
     /// Issue `key` was dropped, but nothing could be typed. Unlike after
     /// `unlink`, its folder or a mention may bring it back.
     pub fn cancel_drop(&mut self, id: &str, key: &str) -> Vec<Action> {

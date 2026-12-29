@@ -4,11 +4,12 @@
 mod address;
 mod github;
 mod linear;
+mod phrases;
 
 use crate::tools::{RunError, Tools};
 use cthux_proto::PullRequest;
 pub use address::repo_address;
-pub use linear::{clean_key, Access};
+pub use linear::{clean_key, teams, who, Access};
 pub use cthux_proto::{IssueInfo, IssueProblem, IssueRef, IssueSource, LinearTeam};
 use std::future::Future;
 use std::path::Path;

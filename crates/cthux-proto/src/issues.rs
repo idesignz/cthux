@@ -64,6 +64,17 @@ pub struct LinearTeam {
     pub name: String,
 }
 
+/// Whether cthux can read from Linear.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum LinearStatus {
+    NotConnected,
+    Connected { name: String, organisation: String },
+    KeyRefused,
+    KeyDenied,
+    Failed,
+}
+
 /// What must not show up in a log or an error: `Debug` leaves it out.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
