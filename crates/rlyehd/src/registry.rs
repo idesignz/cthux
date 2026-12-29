@@ -592,7 +592,7 @@ impl Service {
                 break id;
             }
         };
-        let workspace = WorkspaceInfo { id, name, folder, tidy: false };
+        let workspace = WorkspaceInfo { id, name, folder, tidy: false, issues: Default::default() };
         reg.workspaces.push(workspace.clone());
         self.persist(&mut reg);
         let _ = self.events.send(Event::WorkspaceAdded { workspace: workspace.clone() });
@@ -1866,7 +1866,7 @@ mod tests {
 
     #[test]
     fn placement_follows_a_live_parent() {
-        let w1 = WorkspaceInfo { id: "w1".into(), name: "W".into(), folder: "/tmp".into(), tidy: false };
+        let w1 = WorkspaceInfo { id: "w1".into(), name: "W".into(), folder: "/tmp".into(), tidy: false, issues: Default::default() };
         let reg = Registry {
             sessions: vec![child("p", None, "w1")],
             workspaces: vec![default_workspace(Path::new("/h")), w1],

@@ -1,13 +1,14 @@
-//! Issue trackers. Only GitHub, through the user's `gh`, for now; nothing
-//! outside this module knows which.
+//! Issue trackers, one per workspace: GitHub through the user's `gh`, or a
+//! Linear team. Pull requests are on GitHub, whatever the tracker (`forge`).
 
 mod address;
 mod github;
+mod linear;
 
 use crate::tools::{RunError, Tools};
 use cthux_proto::PullRequest;
 pub use address::repo_address;
-pub use cthux_proto::{IssueInfo, IssueProblem, IssueRef};
+pub use cthux_proto::{IssueInfo, IssueProblem, IssueRef, IssueSource, LinearTeam};
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
@@ -29,9 +30,16 @@ async fn origin(tools: &Tools, folder: &Path) -> Result<Option<String>, IssuePro
     }
 }
 
-/// The tracker project of a folder.
+/// Where a tracker looks.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Project {
+pub enum Project {
+    Github(Repo),
+    Linear(LinearTeam),
+}
+
+/// A repository on GitHub.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Repo {
     pub owner: String,
     pub repo: String,
 }
@@ -47,7 +55,7 @@ pub struct IssueDetails {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullId {
-    pub project: Project,
+    pub repo: Repo,
     pub number: u64,
     pub url: String,
 }
@@ -71,15 +79,9 @@ pub trait Tracker: Send + Sync {
     fn detect<'a>(&'a self, tools: &'a Tools, folder: &'a Path) -> Fut<'a, Result<Project, IssueProblem>>;
     /// Up to 500 open issues, newest change first; `true` when there are more.
     fn list<'a>(&'a self, tools: &'a Tools, p: &'a Project) -> Fut<'a, Result<(Vec<IssueInfo>, bool), IssueProblem>>;
-    /// `key` is `#12` or `owner/repo#12`. `Ok(None)`: no such issue (or a pull
+    /// `key` as `mentions` gives it. `Ok(None)`: no such issue (or a pull
     /// request), or one of another project.
     fn read<'a>(&'a self, tools: &'a Tools, p: &'a Project, key: &'a str) -> Fut<'a, Result<Option<IssueDetails>, IssueProblem>>;
-    /// The project of `folder` and the branch it is on, if work happens
-    /// there: not on a main branch.
-    fn branch<'a>(&'a self, tools: &'a Tools, folder: &'a Path) -> Fut<'a, Option<(Project, String)>>;
-    fn pulls<'a>(&'a self, tools: &'a Tools, p: &'a Project, branches: &'a [String], numbers: &'a [u64]) -> Fut<'a, Result<Pulls, IssueProblem>>;
-    /// The pull request that `command` created, by its `output`.
-    fn created_pull(&self, command: &str, output: &str) -> Option<PullId>;
     /// `key` as the issues of `p` have it: `#12`, also for `owner/repo#12`.
     /// None: one of another project.
     fn short_key(&self, p: &Project, key: &str) -> Option<String>;
@@ -94,7 +96,14 @@ pub trait Tracker: Send + Sync {
     fn from_folder(&self, cwd: &Path, workspace: &Path) -> Option<String>;
 }
 
-/// The tracker in use.
-pub fn tracker() -> &'static dyn Tracker {
-    &github::GitHub
+pub fn tracker(source: &IssueSource) -> Box<dyn Tracker> {
+    match source {
+        IssueSource::Github => Box::new(github::GitHub),
+        IssueSource::Linear { team } => Box::new(linear::Linear { team: team.clone() }),
+    }
+}
+
+/// Branches and pull requests.
+pub mod forge {
+    pub use super::github::{branch, created_pull, pulls};
 }

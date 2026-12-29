@@ -45,9 +45,13 @@ pub fn suggest_name(taken: &[&str], wanted: &str) -> String {
 const MAX_ISSUE_NAME_LEN: usize = MAX_NAME_LEN - 4;
 
 /// The name of a session made for issue `key`: `<workspace>-<number>`, like
-/// `web-858`; `issue-858` if the workspace's name has nothing usable.
+/// `web-858`; `issue-858` if the workspace's name has nothing usable. A key
+/// like `SHOP-12` names its project itself.
 pub fn issue_session_name(workspace: &str, key: &str) -> String {
     let key = slug(key);
+    if key.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        return key;
+    }
     let mut prefix = slug(workspace);
     // All ASCII, so any cut is on a character.
     prefix.truncate(MAX_ISSUE_NAME_LEN.saturating_sub(key.len() + 1));

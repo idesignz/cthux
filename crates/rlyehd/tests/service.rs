@@ -257,7 +257,7 @@ impl Drop for Daemon {
 
 /// The default workspace every rlyehd has: the user's home folder.
 fn home_workspace() -> WorkspaceInfo {
-    WorkspaceInfo { id: DEFAULT_WORKSPACE_ID.into(), name: "Home".into(), folder: std::env::var_os("HOME").unwrap().into(), tidy: false }
+    WorkspaceInfo { id: DEFAULT_WORKSPACE_ID.into(), name: "Home".into(), folder: std::env::var_os("HOME").unwrap().into(), tidy: false, issues: Default::default() }
 }
 
 fn home_workspace_json() -> serde_json::Value {

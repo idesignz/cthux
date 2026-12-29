@@ -1610,6 +1610,7 @@ mod tests {
             parent: None,
             subs: Some(cthux_proto::SubIssues { done, total: 12 }),
             updated_at: String::new(),
+            mine: false,
         };
         let here = ["a".to_string(), "b".into(), "nobody".into()];
         let mut b = linked(1);
@@ -1676,7 +1677,7 @@ mod tests {
 
     #[test]
     fn what_a_dropped_parent_issue_typed_goes_too() {
-        let tracker = crate::issues::tracker();
+        let tracker = crate::issues::tracker(&Default::default());
         let mut d = issue(811);
         d.issue.subs = Some(cthux_proto::SubIssues { done: 8, total: 12 });
         let typed = tracker.phrase(&d.issue);

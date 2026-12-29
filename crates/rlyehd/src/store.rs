@@ -500,7 +500,7 @@ mod tests {
                 open_dialogs: 0,
                 ended_at: Some(1700000000000),
             }],
-            workspaces: vec![WorkspaceInfo { id: "default".into(), name: "default".into(), folder: "/tmp".into(), tidy: true }],
+            workspaces: vec![WorkspaceInfo { id: "default".into(), name: "default".into(), folder: "/tmp".into(), tidy: true, issues: Default::default() }],
             last_question: 4,
             told_clashes: vec![ToldClash { a: "ab12cd34".into(), b: "cd34".into(), lead: "ef56".into() }],
             ..Store::default()
@@ -731,7 +731,7 @@ mod tests {
         assert_eq!(std::fs::read(&backup).unwrap(), original, "byte for byte");
         assert_eq!(std::fs::read(&path).unwrap(), original, "load alone writes nothing");
         // Migrated and saved: the new shape is never backed up.
-        save(&path, &Store { workspaces: vec![WorkspaceInfo { id: "default".into(), name: "Home".into(), folder: "/h".into(), tidy: false }], ..store }).unwrap();
+        save(&path, &Store { workspaces: vec![WorkspaceInfo { id: "default".into(), name: "Home".into(), folder: "/h".into(), tidy: false, issues: Default::default() }], ..store }).unwrap();
         std::fs::remove_file(&backup).unwrap();
         load(&path);
         assert!(!backup.exists(), "recreated for a Plan-2 store");

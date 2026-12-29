@@ -5,7 +5,7 @@ use super::text::{clean_text, cut, first_line};
 use super::{claude_dialog, AgentAdapter, AskedChange, Call, Dialog, Ends, HookOutcome, LaunchCtx, LaunchSpec, OneShot};
 use crate::authority::{self, Authority};
 use crate::messages::Seen;
-use crate::issues::{tracker, PullId};
+use crate::issues::{forge, PullId};
 use crate::question::open_question;
 use crate::spawn::install_file;
 use anyhow::Context;
@@ -463,7 +463,7 @@ fn created_pull(payload: &Value) -> Option<PullId> {
         return None;
     }
     let command = str_field(payload.get("tool_input")?, "command")?;
-    tracker().created_pull(command, str_field(payload.get("tool_response")?, "stdout")?)
+    forge::created_pull(command, str_field(payload.get("tool_response")?, "stdout")?)
 }
 
 /// A successful `SendMessage` call: what the session sent.

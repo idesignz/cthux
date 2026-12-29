@@ -12,7 +12,7 @@ pub struct SubIssues {
 /// An issue as a session links to it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IssueRef {
-    /// Its number with a `#`, like `#799`.
+    /// `#799` on GitHub, `SHOP-754` in Linear.
     pub key: String,
     pub title: String,
     pub url: String,
@@ -34,6 +34,34 @@ pub struct IssueInfo {
     pub subs: Option<SubIssues>,
     /// RFC 3339, UTC.
     pub updated_at: String,
+    /// Assigned to the user. Only Linear says so.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mine: bool,
+}
+
+/// Where a workspace's issues come from.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tracker", rename_all = "snake_case")]
+pub enum IssueSource {
+    /// The repository that the workspace's folder is in.
+    #[default]
+    Github,
+    Linear { team: LinearTeam },
+}
+
+impl IssueSource {
+    pub fn is_default(&self) -> bool {
+        *self == IssueSource::Github
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinearTeam {
+    /// Stays, whatever happens to `key` and `name`.
+    pub id: String,
+    /// What the keys of its issues begin with, like `SHOP`.
+    pub key: String,
+    pub name: String,
 }
 
 /// Why a workspace has no issue list.
@@ -44,8 +72,15 @@ pub enum IssueProblem {
     NoProject,
     /// The tool that reads issues is not installed.
     NoTool,
+    /// For Linear: there is no key.
     SignedOut,
     Failed,
+    /// Linear doesn't accept the key.
+    KeyRefused,
+    /// macOS doesn't give the key out.
+    KeyDenied,
+    /// The key works, but doesn't show the workspace's team.
+    TeamGone,
 }
 
 /// A workspace's open issues, newest change first.

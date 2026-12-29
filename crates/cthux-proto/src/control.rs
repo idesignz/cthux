@@ -49,6 +49,8 @@ pub struct WorkspaceInfo {
     /// Arranged: the app computes the positions of its cards.
     #[serde(default)]
     pub tidy: bool,
+    #[serde(default, skip_serializing_if = "IssueSource::is_default")]
+    pub issues: IssueSource,
 }
 
 /// The workspace sessions without one belong to.

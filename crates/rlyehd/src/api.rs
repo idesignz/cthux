@@ -4,7 +4,6 @@
 
 use crate::agent::{adapter_for, initial_state, LaunchCtx};
 use crate::authority::{self, Node};
-use crate::issues::tracker;
 use crate::registry::{now_ms, Dropped, Reservation, Service, NOT_CLAUDE};
 use crate::{shell_integration, spawn};
 use cthux_proto::*;
@@ -246,7 +245,7 @@ async fn create(
     if !cwd.is_dir() {
         return error(ErrorCode::CwdMissing, format!("cwd {} is not a directory", cwd.display()), None);
     }
-    let new = NewSession { name, agent, cwd, workspace, parent, position, orchestrator, answers: orchestrator && answers, instructions, issue: None };
+    let new = NewSession { name, agent, cwd, workspace, parent, position, orchestrator, answers: orchestrator && answers, instructions, prompt: None, issue: None };
     start_session(svc, res, new).await
 }
 
@@ -262,6 +261,8 @@ pub(crate) struct NewSession {
     pub answers: bool,
     /// As `Registry::instructions` returns them.
     pub instructions: Option<String>,
+    /// What its agent is told first.
+    pub prompt: Option<String>,
     /// What it starts on.
     pub issue: Option<Dropped>,
 }
@@ -269,7 +270,7 @@ pub(crate) struct NewSession {
 /// Starts the reserved session's holder and makes it live: `Created`, or an
 /// error, and then nothing is left of it.
 pub(crate) async fn start_session(svc: &Arc<Service>, res: Reservation, new: NewSession) -> Response {
-    let NewSession { name, agent, cwd, workspace, parent, position, orchestrator, answers, instructions, issue } = new;
+    let NewSession { name, agent, cwd, workspace, parent, position, orchestrator, answers, instructions, prompt, issue } = new;
     let instructions_hash = instructions.as_deref().map(authority::hash);
     if let Err(e) = svc.place(&res, &workspace) {
         return bad_request(e);
@@ -282,7 +283,7 @@ pub(crate) async fn start_session(svc: &Arc<Service>, res: Reservation, new: New
         session_dir: svc.layout.session_dir(&id),
         bin_dir: svc.layout.bin_dir(),
         shell: svc.shell.clone(),
-        prompt: issue.as_ref().map(|i| tracker().phrase(&i.details.issue)),
+        prompt,
     };
     let started = async {
         std::fs::DirBuilder::new()

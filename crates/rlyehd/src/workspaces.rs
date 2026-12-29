@@ -27,7 +27,7 @@ pub fn validate_workspace_name(name: &str) -> Result<String, String> {
 
 /// The workspace that always exists: "Home", in the user's home folder.
 pub fn default_workspace(home: &Path) -> WorkspaceInfo {
-    WorkspaceInfo { id: DEFAULT_WORKSPACE_ID.into(), name: "Home".into(), folder: home.to_path_buf(), tidy: false }
+    WorkspaceInfo { id: DEFAULT_WORKSPACE_ID.into(), name: "Home".into(), folder: home.to_path_buf(), tidy: false, issues: Default::default() }
 }
 
 /// Whether a workspace has this name, ignoring case.
@@ -106,7 +106,7 @@ mod tests {
     }
 
     fn ws(id: &str, name: &str) -> WorkspaceInfo {
-        WorkspaceInfo { id: id.into(), name: name.into(), folder: "/tmp".into(), tidy: false }
+        WorkspaceInfo { id: id.into(), name: name.into(), folder: "/tmp".into(), tidy: false, issues: Default::default() }
     }
 
     #[test]
@@ -125,7 +125,7 @@ mod tests {
     #[test]
     fn default_workspace_is_home() {
         let d = default_workspace(Path::new("/Users/someone"));
-        assert_eq!(d, WorkspaceInfo { id: DEFAULT_WORKSPACE_ID.into(), name: "Home".into(), folder: "/Users/someone".into(), tidy: false });
+        assert_eq!(d, WorkspaceInfo { id: DEFAULT_WORKSPACE_ID.into(), name: "Home".into(), folder: "/Users/someone".into(), tidy: false, issues: Default::default() });
     }
 
     #[test]
