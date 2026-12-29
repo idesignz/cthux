@@ -12,7 +12,7 @@ use crate::agent::text::clean_text;
 use crate::api::{bad_request, start_session, NewSession};
 use crate::authority;
 use crate::briefs::{Action, Answer, BriefBook, Part, Source, Tree};
-use crate::issues::{repo_address, tracker, IssueDetails, Project, Tracker};
+use crate::issues::{repo_address, Access, tracker, IssueDetails, Project, Tracker};
 use crate::pulls::Looks;
 use crate::registry::{now_ms, Dropped, Registry, Service};
 use crate::spawn;
@@ -130,6 +130,7 @@ impl<F: FnMut()> Drop for AtEnd<F> {
 /// What the work on briefs needs besides the registry.
 pub(crate) struct BriefWork {
     pub(crate) tools: Arc<Tools>,
+    pub(crate) access: Access,
     writers: Writers,
     queue: Mutex<Queue>,
     /// Why Apple's model can't be used, as far as known.
@@ -155,6 +156,7 @@ impl BriefWork {
         });
         let writers = Writers { helper, tools: tools.clone(), empty_dir: layout.home.join("empty") };
         BriefWork {
+            access: Access::new(&layout.home, tools.clone()),
             tools,
             apple_problem: Mutex::new(writers.apple_missing()),
             writers,
@@ -656,10 +658,10 @@ impl Service {
         let place = self.with(|reg| reg.workspaces.iter().find(|w| w.id == workspace).map(Place::of));
         let at = now_ms();
         let read = async {
-            let tools = &self.work.tools;
+            let access = &self.work.access;
             let place = place.ok_or(IssueProblem::NoProject)?;
             let tracker = place.tracker();
-            let (issues, more) = tracker.list(tools, &tracker.detect(tools, &place.folder).await?).await?;
+            let (issues, more) = tracker.list(access, &tracker.detect(access, &place.folder).await?).await?;
             Ok((place, issues, more))
         };
         let (issues, more, problem) = match read.await {
@@ -699,13 +701,13 @@ impl Service {
     }
 
     async fn read_from(&self, tracker: &dyn Tracker, project: &Project, key: &str) -> Result<Option<IssueDetails>, IssueProblem> {
-        tracker.read(&self.work.tools, project, key).await.inspect_err(|e| eprintln!("rlyehd: read {key}: {e:?}"))
+        tracker.read(&self.work.access, project, key).await.inspect_err(|e| eprintln!("rlyehd: read {key}: {e:?}"))
     }
 
     /// Issue `key` of the project there; `Ok(None)` if there is none.
     async fn read_issue(&self, place: &Place, key: &str) -> Result<Option<IssueDetails>, IssueProblem> {
         let tracker = place.tracker();
-        let project = tracker.detect(&self.work.tools, &place.folder).await?;
+        let project = tracker.detect(&self.work.access, &place.folder).await?;
         self.read_from(&*tracker, &project, key).await
     }
 
@@ -740,7 +742,7 @@ impl Service {
         let place = self.with(|reg| reg.place_of(id).filter(|_| !reg.is_settled(id, keys, source, self.work.reread)));
         let Some(place) = place else { return nothing };
         let tracker = place.tracker();
-        let project = match tracker.detect(&self.work.tools, &place.folder).await {
+        let project = match tracker.detect(&self.work.access, &place.folder).await {
             Ok(p) => p,
             Err(IssueProblem::NoProject) => return nothing,
             Err(e) => return Err(e),

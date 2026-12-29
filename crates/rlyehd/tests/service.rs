@@ -98,6 +98,9 @@ impl Daemon {
             .env("ZDOTDIR", self.home.join("zdot"))
             .env("CTHUX_HOLDER_BIN", self.holder.clone().unwrap_or_else(holder_bin))
             .env("CTHUX_HOOK_BIN", self.home.join("quiet-hook"))
+            // Never the user's Keychain.
+            .env("CTHUX_LINEAR_KEY_FILE", self.home.join("linear-key"))
+            .env("CTHUX_LINEAR_BIN", "/usr/bin/false")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(log);

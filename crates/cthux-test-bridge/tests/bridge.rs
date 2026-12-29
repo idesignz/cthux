@@ -80,6 +80,9 @@ impl Running {
             .env("CTHUX_HOOK_BIN", bins.join("cthux-hook"))
             .env("CTHUX_SHELL", "/bin/zsh")
             .env("CTHUX_END_GRACE_MS", "0")
+            // Never the user's Keychain.
+            .env("CTHUX_LINEAR_KEY_FILE", user_home.join("linear-key"))
+            .env("CTHUX_LINEAR_BIN", "/usr/bin/false")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()

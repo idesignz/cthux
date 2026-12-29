@@ -504,6 +504,8 @@ destroy() {
   [ -z "$left" ] || echo "Still running after their session ended; end them yourself if you don't need them:
 $left" >&2
   rm -rf "$dir"
+  # The Linear key that was entered in it; mostly there is none.
+  security delete-generic-password -s org.idesignz.cthux.linear -a "$home" >/dev/null 2>&1 || true
   # What macOS keeps for an app, by its identifier.
   rm -rf "$library/WebKit/$identifier" "$library/Caches/$identifier" "$library/HTTPStorages/$identifier" \
     "$library/HTTPStorages/$identifier.binarycookies" "$library/Preferences/$identifier.plist" \

@@ -757,3 +757,10 @@ fn a_linear_source_round_trips() {
     assert_eq!(ws.issues, IssueSource::Linear { team: LinearTeam { id: "t1".into(), key: "SHOP".into(), name: "Webshop".into() } });
     assert_eq!(serde_json::to_string(&ws).unwrap(), json);
 }
+
+#[test]
+fn a_secret_isnt_shown() {
+    let req: Request = serde_json::from_str(r#"{"op":"connect_linear","key":"lin_api_x"}"#).unwrap();
+    assert_eq!(req, Request::ConnectLinear { key: Secret::new("lin_api_x") });
+    assert_eq!(format!("{req:?}"), "ConnectLinear { key: Secret(…) }");
+}

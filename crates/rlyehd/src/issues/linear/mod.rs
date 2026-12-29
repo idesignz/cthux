@@ -1,23 +1,28 @@
 //! Issues of one Linear team.
 
+mod ask;
+mod key;
+
 use super::{Fut, IssueDetails, IssueInfo, IssueProblem, IssueRef, LinearTeam, Mention, Project, Tracker};
-use crate::tools::Tools;
 use std::path::Path;
+
+pub use ask::Access;
+pub use key::clean_key;
 
 pub(super) struct Linear {
     pub team: LinearTeam,
 }
 
 impl Tracker for Linear {
-    fn detect<'a>(&'a self, _: &'a Tools, _: &'a Path) -> Fut<'a, Result<Project, IssueProblem>> {
+    fn detect<'a>(&'a self, _: &'a Access, _: &'a Path) -> Fut<'a, Result<Project, IssueProblem>> {
         Box::pin(async move { Ok(Project::Linear(self.team.clone())) })
     }
 
-    fn list<'a>(&'a self, _: &'a Tools, _: &'a Project) -> Fut<'a, Result<(Vec<IssueInfo>, bool), IssueProblem>> {
+    fn list<'a>(&'a self, _: &'a Access, _: &'a Project) -> Fut<'a, Result<(Vec<IssueInfo>, bool), IssueProblem>> {
         Box::pin(async { Err(IssueProblem::Failed) })
     }
 
-    fn read<'a>(&'a self, _: &'a Tools, _: &'a Project, _: &'a str) -> Fut<'a, Result<Option<IssueDetails>, IssueProblem>> {
+    fn read<'a>(&'a self, _: &'a Access, _: &'a Project, _: &'a str) -> Fut<'a, Result<Option<IssueDetails>, IssueProblem>> {
         Box::pin(async { Err(IssueProblem::Failed) })
     }
 

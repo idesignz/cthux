@@ -1192,6 +1192,9 @@ impl Daemon {
             .env("PATH", path)
             .env("CTHUX_HOLDER_BIN", sibling("cthux-holder"))
             .env("CTHUX_HOOK_BIN", sibling("cthux-hook"))
+            // Never the user's Keychain.
+            .env("CTHUX_LINEAR_KEY_FILE", home.0.join("linear-key"))
+            .env("CTHUX_LINEAR_BIN", "/usr/bin/false")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(log)

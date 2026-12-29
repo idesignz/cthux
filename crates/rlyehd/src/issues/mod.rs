@@ -8,6 +8,7 @@ mod linear;
 use crate::tools::{RunError, Tools};
 use cthux_proto::PullRequest;
 pub use address::repo_address;
+pub use linear::{clean_key, Access};
 pub use cthux_proto::{IssueInfo, IssueProblem, IssueRef, IssueSource, LinearTeam};
 use std::future::Future;
 use std::path::Path;
@@ -76,12 +77,12 @@ pub type Fut<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 pub trait Tracker: Send + Sync {
     /// The project `folder` belongs to; `NoProject` if it has none on this tracker.
-    fn detect<'a>(&'a self, tools: &'a Tools, folder: &'a Path) -> Fut<'a, Result<Project, IssueProblem>>;
+    fn detect<'a>(&'a self, access: &'a Access, folder: &'a Path) -> Fut<'a, Result<Project, IssueProblem>>;
     /// Up to 500 open issues, newest change first; `true` when there are more.
-    fn list<'a>(&'a self, tools: &'a Tools, p: &'a Project) -> Fut<'a, Result<(Vec<IssueInfo>, bool), IssueProblem>>;
+    fn list<'a>(&'a self, access: &'a Access, p: &'a Project) -> Fut<'a, Result<(Vec<IssueInfo>, bool), IssueProblem>>;
     /// `key` as `mentions` gives it. `Ok(None)`: no such issue (or a pull
     /// request), or one of another project.
-    fn read<'a>(&'a self, tools: &'a Tools, p: &'a Project, key: &'a str) -> Fut<'a, Result<Option<IssueDetails>, IssueProblem>>;
+    fn read<'a>(&'a self, access: &'a Access, p: &'a Project, key: &'a str) -> Fut<'a, Result<Option<IssueDetails>, IssueProblem>>;
     /// `key` as the issues of `p` have it: `#12`, also for `owner/repo#12`.
     /// None: one of another project.
     fn short_key(&self, p: &Project, key: &str) -> Option<String>;

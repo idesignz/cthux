@@ -57,6 +57,9 @@ export async function startService(more: Record<string, string> = {}): Promise<S
       CTHUX_HOLDER_BIN: bin("cthux-holder"),
       CTHUX_HOOK_BIN: bin("cthux-hook"),
       CTHUX_SHELL: "/bin/zsh",
+      // Never the user's Keychain, nor Linear itself.
+      CTHUX_LINEAR_KEY_FILE: path.join(home, "linear-key"),
+      CTHUX_LINEAR_BIN: path.join(stubs, "linear"),
       CTHUX_END_GRACE_MS: "0",
       ...more,
     },

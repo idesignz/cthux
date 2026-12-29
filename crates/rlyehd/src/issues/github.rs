@@ -1,7 +1,7 @@
 //! GitHub issues, read through the user's `gh`.
 
 use super::address::{split_remote, Remote};
-use super::{origin, Fut, GIT_LIMIT, IssueDetails, Mention, Project, PullId, Pulls, Repo, Tracker};
+use super::{origin, Access, Fut, GIT_LIMIT, IssueDetails, Mention, Project, PullId, Pulls, Repo, Tracker};
 use crate::agent::text::clean_text;
 use crate::tools::{RunError, Tools};
 use cthux_proto::{IssueInfo, IssueProblem, IssueRef, PullRequest, PullState, SubIssues};
@@ -30,11 +30,11 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Tracker for GitHub {
-    fn detect<'a>(&'a self, tools: &'a Tools, folder: &'a Path) -> Fut<'a, Result<Project, IssueProblem>> {
-        Box::pin(async move { Ok(Project::Github(repo_of(tools, folder).await?)) })
+    fn detect<'a>(&'a self, access: &'a Access, folder: &'a Path) -> Fut<'a, Result<Project, IssueProblem>> {
+        Box::pin(async move { Ok(Project::Github(repo_of(&access.tools, folder).await?)) })
     }
 
-    fn list<'a>(&'a self, tools: &'a Tools, p: &'a Project) -> Fut<'a, Result<(Vec<IssueInfo>, bool), IssueProblem>> {
+    fn list<'a>(&'a self, access: &'a Access, p: &'a Project) -> Fut<'a, Result<(Vec<IssueInfo>, bool), IssueProblem>> {
         Box::pin(async move {
             let p = repo_in(p)?;
             let query = format!(
@@ -52,7 +52,7 @@ impl Tracker for GitHub {
                 if let Some(a) = &a {
                     args.extend(["-f", a]);
                 }
-                let out = gh(tools, &args).await.map_err(|e| problem(&e))?;
+                let out = gh(&access.tools, &args).await.map_err(|e| problem(&e))?;
                 let v: Value = serde_json::from_slice(&out).map_err(|_| failed("unreadable answer"))?;
                 let page = v.pointer("/data/repository/issues").ok_or_else(|| failed("no issues in the answer"))?;
                 for n in page["nodes"].as_array().ok_or_else(|| failed("no nodes"))? {
@@ -71,7 +71,7 @@ impl Tracker for GitHub {
         })
     }
 
-    fn read<'a>(&'a self, tools: &'a Tools, p: &'a Project, key: &'a str) -> Fut<'a, Result<Option<IssueDetails>, IssueProblem>> {
+    fn read<'a>(&'a self, access: &'a Access, p: &'a Project, key: &'a str) -> Fut<'a, Result<Option<IssueDetails>, IssueProblem>> {
         Box::pin(async move {
             let Some(key) = self.short_key(p, key) else { return Ok(None) };
             let p = repo_in(p)?;
@@ -81,7 +81,7 @@ impl Tracker for GitHub {
                  issue(number:$number){{number title url state body parent{{number}} {SUBS}}}}}}}"
             );
             let (q, o, r, n) = (format!("query={query}"), format!("owner={}", p.owner), format!("repo={}", p.repo), format!("number={number}"));
-            let out = match gh(tools, &["api", "graphql", "-f", &q, "-f", &o, "-f", &r, "-F", &n]).await {
+            let out = match gh(&access.tools, &["api", "graphql", "-f", &q, "-f", &o, "-f", &r, "-F", &n]).await {
                 Ok(o) => o,
                 Err(RunError::Failed { code: Some(1), stdout, .. }) if contains(&stdout, b"\"type\":\"NOT_FOUND\"") => return Ok(None),
                 Err(e) => return Err(problem(&e)),
@@ -478,7 +478,7 @@ mod tests {
     async fn detect_reads_the_origin_and_no_repository_is_none() {
         let dir = tmp("d");
         script(&dir, "git", "case \"$2\" in /good) echo 'git@github.com:o/r.git';; *) exit 128;; esac");
-        let t = Tools::with_path(&dir);
+        let t = Access::for_test(Tools::with_path(&dir));
         assert_eq!(tracker_for_test().detect(&t, Path::new("/")).await, Err(IssueProblem::NoProject));
         let good = dir.join("good");
         // The stub looks at its second argument, `-C <folder>`'s folder.
@@ -502,7 +502,7 @@ mod tests {
         .unwrap();
         std::fs::write(dir.join("p2"), page(&[node(5, "Old", None, (0, 0))], None)).unwrap();
         script(&dir, "gh", "d=$(dirname \"$0\")\ncase \"$*\" in *after=CUR1*) cat $d/p2;; *) cat $d/p1;; esac");
-        let t = Tools::with_path(&dir);
+        let t = Access::for_test(Tools::with_path(&dir));
         let (issues, more) = tracker_for_test().list(&t, &project()).await.unwrap();
         assert!(!more);
         let keys: Vec<_> = issues.iter().map(|i| i.key.as_str()).collect();
@@ -520,7 +520,7 @@ mod tests {
         let dir = tmp("m");
         std::fs::write(dir.join("p"), page(&[node(1, "x", None, (0, 0))], Some("C"))).unwrap();
         script(&dir, "gh", "echo x >> \"$(dirname \"$0\")/calls\"\ncat \"$(dirname \"$0\")/p\"");
-        let t = Tools::with_path(&dir);
+        let t = Access::for_test(Tools::with_path(&dir));
         let (issues, more) = tracker_for_test().list(&t, &project()).await.unwrap();
         assert!(more);
         assert_eq!(issues.len(), 5);
@@ -584,7 +584,7 @@ mod tests {
     #[tokio::test]
     async fn problems_from_gh() {
         let dir = tmp("p");
-        let t = Tools::with_path(&dir);
+        let t = Access::for_test(Tools::with_path(&dir));
         assert_eq!(tracker_for_test().list(&t, &project()).await, Err(IssueProblem::NoTool));
         script(&dir, "gh", "echo 'not signed in' >&2; exit 4");
         assert_eq!(tracker_for_test().list(&t, &project()).await, Err(IssueProblem::SignedOut));
@@ -599,7 +599,7 @@ mod tests {
         let answer = r#"{"data":{"repository":{"issue":null}},"errors":[{"type":"NOT_FOUND","path":["repository","issue"],"message":"Could not resolve to an Issue with the number of 9."}]}"#;
         std::fs::write(dir.join("a"), answer).unwrap();
         script(&dir, "gh", "cat \"$(dirname \"$0\")/a\"; exit 1");
-        let t = Tools::with_path(&dir);
+        let t = Access::for_test(Tools::with_path(&dir));
         assert_eq!(tracker_for_test().read(&t, &project(), "#9").await, Ok(None));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -610,7 +610,7 @@ mod tests {
         let ans = r##"{"data":{"repository":{"issue":{"number":803,"title":"Admin","url":"https://github.com/o/r/issues/803","state":"OPEN","body":"Do it\r\nnow","parent":{"number":811},"subIssuesSummary":{"completed":1,"total":2}}}}}"##;
         std::fs::write(dir.join("a"), ans).unwrap();
         script(&dir, "gh", "cat \"$(dirname \"$0\")/a\"");
-        let t = Tools::with_path(&dir);
+        let t = Access::for_test(Tools::with_path(&dir));
         let d = tracker_for_test().read(&t, &project(), "#803").await.unwrap().unwrap();
         assert_eq!(d.issue.key, "#803");
         assert!(d.issue.open);
@@ -627,7 +627,7 @@ mod tests {
         let ans = r##"{"data":{"repository":{"issue":{"number":12,"title":"T","url":"u","state":"OPEN","body":"","parent":null,"subIssuesSummary":{"completed":0,"total":0}}}}}"##;
         std::fs::write(dir.join("a"), ans).unwrap();
         script(&dir, "gh", "echo x >> \"$(dirname \"$0\")/calls\"\ncat \"$(dirname \"$0\")/a\"");
-        let t = Tools::with_path(&dir);
+        let t = Access::for_test(Tools::with_path(&dir));
         let tr = tracker_for_test();
         assert_eq!(tr.read(&t, &project(), "other/repo#12").await, Ok(None));
         assert_eq!(tr.read(&t, &project(), "o/r#x").await, Ok(None));
@@ -644,7 +644,7 @@ mod tests {
         let dir = tmp("t");
         std::fs::write(dir.join("p"), page(&[node(1, "\u{1b}[31mRed\u{202e} title", None, (0, 0))], None)).unwrap();
         script(&dir, "gh", "cat \"$(dirname \"$0\")/p\"");
-        let t = Tools::with_path(&dir);
+        let t = Access::for_test(Tools::with_path(&dir));
         let (issues, _) = tracker_for_test().list(&t, &project()).await.unwrap();
         assert_eq!(issues[0].title, "Red title");
         let _ = std::fs::remove_dir_all(&dir);

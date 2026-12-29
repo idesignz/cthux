@@ -413,6 +413,9 @@ pub enum Request {
     SetBriefWriter { writer: BriefWriter },
     /// Answered with `Response::BriefSettings`.
     GetBriefSettings,
+    /// Keeps the key if Linear accepts it; the one before it stays otherwise.
+    /// Answered with `Response::Linear`.
+    ConnectLinear { key: Secret },
     /// Orchestrator `by` marks the session called `name`, for which it
     /// decides, as done, or not.
     MarkChild { by: String, name: String, done: bool },
