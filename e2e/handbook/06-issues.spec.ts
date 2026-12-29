@@ -537,6 +537,8 @@ test("connect Linear and choose a team [linear.field, linear.connect, linear.cho
   await cthux.page.keyboard.type(KEY);
   await button(settingsDialog(cthux), "Connect").click();
   await expect(settingsDialog(cthux)).toContainText("Connected as Robin Example, Example.");
+  // Its ring would be cut off.
+  await button(settingsDialog(cthux), "Disconnect").blur();
   await capture(settingsDialog(cthux).locator(".setting").filter({ hasText: "Linear" }), "linear-settings");
   await button(settingsDialog(cthux), "Close").click();
 
