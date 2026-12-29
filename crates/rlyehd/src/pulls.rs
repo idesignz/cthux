@@ -2,7 +2,7 @@
 //! by the branch it works on, and followed until they are merged.
 
 use crate::agent::adapter_for;
-use crate::issues::{tracker, IssueProblem, Project, PullId};
+use crate::issues::{forge, IssueProblem, PullId, Repo};
 use crate::registry::Service;
 use cthux_proto::*;
 use std::collections::{HashMap, HashSet};
@@ -82,7 +82,7 @@ impl Service {
     /// The agent of session `id` has created one. What it is called comes
     /// with the first look at it.
     pub(crate) fn link_pull(self: &Arc<Self>, id: &str, pull: PullId) {
-        let p = &pull.project;
+        let p = &pull.repo;
         let new = PullRequest {
             repo: format!("{}/{}", p.owner, p.repo),
             number: pull.number,
@@ -125,15 +125,15 @@ impl Service {
             folders.entry(s.agent_cwd.clone().unwrap_or_else(|| s.cwd.clone())).or_default().push(s.id.clone());
         }
         for (folder, ids) in folders {
-            if let Some((p, branch)) = tracker().branch(&self.work.tools, &folder).await {
+            if let Some((p, branch)) = forge::branch(&self.work.tools, &folder).await {
                 asks.entry((p.owner, p.repo)).or_default().branches.push((branch, ids));
             }
         }
         for ((owner, repo), ask) in asks {
-            let project = Project { owner, repo };
+            let project = Repo { owner, repo };
             let branches: Vec<String> = ask.branches.iter().map(|(b, _)| b.clone()).collect();
             let numbers: Vec<u64> = ask.numbers.into_iter().collect();
-            let answer = tracker().pulls(&self.work.tools, &project, &branches, &numbers).await;
+            let answer = forge::pulls(&self.work.tools, &project, &branches, &numbers).await;
             let key = (project.owner, project.repo);
             let (of_branches, known) = match answer {
                 Ok(answer) => {

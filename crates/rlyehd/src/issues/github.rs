@@ -1,7 +1,7 @@
 //! GitHub issues, read through the user's `gh`.
 
 use super::address::{split_remote, Remote};
-use super::{origin, Fut, GIT_LIMIT, IssueDetails, Mention, Project, PullId, Pulls, Tracker};
+use super::{origin, Fut, GIT_LIMIT, IssueDetails, Mention, Project, PullId, Pulls, Repo, Tracker};
 use crate::agent::text::clean_text;
 use crate::tools::{RunError, Tools};
 use cthux_proto::{IssueInfo, IssueProblem, IssueRef, PullRequest, PullState, SubIssues};
@@ -31,11 +31,12 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Tracker for GitHub {
     fn detect<'a>(&'a self, tools: &'a Tools, folder: &'a Path) -> Fut<'a, Result<Project, IssueProblem>> {
-        Box::pin(async move { origin(tools, folder).await?.and_then(|r| parse_remote(&r)).ok_or(IssueProblem::NoProject) })
+        Box::pin(async move { Ok(Project::Github(repo_of(tools, folder).await?)) })
     }
 
     fn list<'a>(&'a self, tools: &'a Tools, p: &'a Project) -> Fut<'a, Result<(Vec<IssueInfo>, bool), IssueProblem>> {
         Box::pin(async move {
+            let p = repo_in(p)?;
             let query = format!(
                 "query($owner:String!,$repo:String!,$after:String){{repository(owner:$owner,name:$repo){{\
                  issues(first:{PAGE},after:$after,states:OPEN,orderBy:{{field:UPDATED_AT,direction:DESC}}){{\
@@ -73,6 +74,7 @@ impl Tracker for GitHub {
     fn read<'a>(&'a self, tools: &'a Tools, p: &'a Project, key: &'a str) -> Fut<'a, Result<Option<IssueDetails>, IssueProblem>> {
         Box::pin(async move {
             let Some(key) = self.short_key(p, key) else { return Ok(None) };
+            let p = repo_in(p)?;
             let number = &key[1..];
             let query = format!(
                 "query($owner:String!,$repo:String!,$number:Int!){{repository(owner:$owner,name:$repo){{\
@@ -103,81 +105,8 @@ impl Tracker for GitHub {
         })
     }
 
-    fn branch<'a>(&'a self, tools: &'a Tools, folder: &'a Path) -> Fut<'a, Option<(Project, String)>> {
-        Box::pin(async move {
-            let at = folder.to_owned();
-            // A folder on a disk that doesn't answer must not hold up the rest.
-            if !lock(&READING).insert(at.clone()) {
-                return None;
-            }
-            let read = tokio::task::spawn_blocking(move || {
-                let branch = branch_of(&at);
-                lock(&READING).remove(&at);
-                branch
-            });
-            let branch = tokio::time::timeout(GIT_LIMIT, read).await.ok()?.ok()??;
-            if matches!(branch.as_str(), "main" | "master") {
-                return None;
-            }
-            Some((self.detect(tools, folder).await.ok()?, branch))
-        })
-    }
-
-    fn pulls<'a>(&'a self, tools: &'a Tools, p: &'a Project, branches: &'a [String], numbers: &'a [u64]) -> Fut<'a, Result<Pulls, IssueProblem>> {
-        Box::pin(async move {
-            const FIELDS: &str = "number title url state isDraft";
-            let vars: String = (0..branches.len()).map(|i| format!(",$b{i}:String!")).collect();
-            // Forks may have a branch of that name, too.
-            let by_branch: String = (0..branches.len())
-                .map(|i| format!(" b{i}:pullRequests(headRefName:$b{i},first:10,orderBy:{{field:CREATED_AT,direction:DESC}}){{nodes{{{FIELDS} isCrossRepository}}}}"))
-                .collect();
-            let by_number: String = numbers.iter().map(|n| format!(" p{n}:pullRequest(number:{n}){{{FIELDS}}}")).collect();
-            let mut args = vec![
-                "api".to_owned(),
-                "graphql".to_owned(),
-                "-f".to_owned(),
-                format!("query=query($owner:String!,$repo:String!{vars}){{repository(owner:$owner,name:$repo){{defaultBranchRef{{name}}{by_branch}{by_number}}}}}"),
-            ];
-            let values = [("owner".to_owned(), &p.owner), ("repo".to_owned(), &p.repo)];
-            for (name, value) in values.into_iter().chain(branches.iter().enumerate().map(|(i, b)| (format!("b{i}"), b))) {
-                args.extend(["-f".to_owned(), format!("{name}={value}")]);
-            }
-            let args: Vec<&str> = args.iter().map(String::as_str).collect();
-            let out = match gh(tools, &args).await {
-                // One that doesn't exist fails the call, but the others are in the answer.
-                Err(RunError::Failed { code: Some(1), stdout, .. }) if !stdout.is_empty() => stdout,
-                // Not logged here: it is asked every two minutes.
-                answer => answer.map_err(|e| kind(&e))?,
-            };
-            let v: Value = serde_json::from_slice(&out).map_err(|_| IssueProblem::Failed)?;
-            let r = v.pointer("/data/repository").filter(|r| r.is_object()).ok_or(IssueProblem::Failed)?;
-            let main = r.pointer("/defaultBranchRef/name").and_then(Value::as_str);
-            let newest = |(i, branch): (usize, &String)| {
-                let nodes = r.get(format!("b{i}"))?.get("nodes")?.as_array()?;
-                let own = nodes.iter().find(|n| n["isCrossRepository"].as_bool() == Some(false));
-                own.filter(|_| main != Some(branch.as_str())).and_then(|n| pull(p, n))
-            };
-            let by_number = numbers.iter().filter_map(|n| pull(p, r.get(format!("p{n}"))?));
-            Ok((branches.iter().enumerate().map(newest).collect(), by_number.collect()))
-        })
-    }
-
-    fn created_pull(&self, command: &str, output: &str) -> Option<PullId> {
-        let words: Vec<&str> = command.split_whitespace().collect();
-        if !words.windows(3).any(|w| w[0].ends_with("gh") && w[1..] == ["pr", "create"]) {
-            return None;
-        }
-        output.lines().find_map(|line| {
-            let url = line.trim();
-            let mut parts = url.strip_prefix("https://github.com/")?.split('/');
-            let (owner, repo, kind, number) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
-            let project = parse_remote(&format!("https://github.com/{owner}/{repo}"))?;
-            let ok = kind == "pull" && parts.next().is_none() && number.bytes().all(|b| b.is_ascii_digit());
-            Some(PullId { project, number: number.parse().ok().filter(|_| ok)?, url: url.to_owned() })
-        })
-    }
-
     fn short_key(&self, p: &Project, key: &str) -> Option<String> {
+        let p = repo_in(p).ok()?;
         // `#12`, or `owner/repo#12` (an address in a text): only our own repository counts.
         let (repo, number) = key.rsplit_once('#')?;
         let ours = repo.is_empty()
@@ -190,7 +119,10 @@ impl Tracker for GitHub {
         match problem {
             IssueProblem::SignedOut => "Run gh auth login in a terminal, then try again.",
             IssueProblem::NoTool => "Install the GitHub CLI (gh) first.",
-            IssueProblem::Failed => "Git or GitHub didn't answer. Try again in a moment.",
+            // The other three are Linear's.
+            IssueProblem::Failed | IssueProblem::KeyRefused | IssueProblem::KeyDenied | IssueProblem::TeamGone => {
+                "Git or GitHub didn't answer. Try again in a moment."
+            }
             IssueProblem::NoProject => "This workspace has no GitHub repository.",
         }
     }
@@ -253,6 +185,91 @@ impl Tracker for GitHub {
     }
 }
 
+async fn repo_of(tools: &Tools, folder: &Path) -> Result<Repo, IssueProblem> {
+    origin(tools, folder).await?.and_then(|r| parse_remote(&r)).ok_or(IssueProblem::NoProject)
+}
+
+/// A project of another tracker has no repository.
+fn repo_in(p: &Project) -> Result<&Repo, IssueProblem> {
+    match p {
+        Project::Github(repo) => Ok(repo),
+        Project::Linear(_) => Err(IssueProblem::NoProject),
+    }
+}
+
+/// The repository of `folder` and the branch it is on, if work happens
+/// there: not on a main branch.
+pub async fn branch(tools: &Tools, folder: &Path) -> Option<(Repo, String)> {
+    let at = folder.to_owned();
+    // A folder on a disk that doesn't answer must not hold up the rest.
+    if !lock(&READING).insert(at.clone()) {
+        return None;
+    }
+    let read = tokio::task::spawn_blocking(move || {
+        let branch = branch_of(&at);
+        lock(&READING).remove(&at);
+        branch
+    });
+    let branch = tokio::time::timeout(GIT_LIMIT, read).await.ok()?.ok()??;
+    if matches!(branch.as_str(), "main" | "master") {
+        return None;
+    }
+    Some((repo_of(tools, folder).await.ok()?, branch))
+}
+
+pub async fn pulls(tools: &Tools, p: &Repo, branches: &[String], numbers: &[u64]) -> Result<Pulls, IssueProblem> {
+    const FIELDS: &str = "number title url state isDraft";
+    let vars: String = (0..branches.len()).map(|i| format!(",$b{i}:String!")).collect();
+    // Forks may have a branch of that name, too.
+    let by_branch: String = (0..branches.len())
+        .map(|i| format!(" b{i}:pullRequests(headRefName:$b{i},first:10,orderBy:{{field:CREATED_AT,direction:DESC}}){{nodes{{{FIELDS} isCrossRepository}}}}"))
+        .collect();
+    let by_number: String = numbers.iter().map(|n| format!(" p{n}:pullRequest(number:{n}){{{FIELDS}}}")).collect();
+    let mut args = vec![
+        "api".to_owned(),
+        "graphql".to_owned(),
+        "-f".to_owned(),
+        format!("query=query($owner:String!,$repo:String!{vars}){{repository(owner:$owner,name:$repo){{defaultBranchRef{{name}}{by_branch}{by_number}}}}}"),
+    ];
+    let values = [("owner".to_owned(), &p.owner), ("repo".to_owned(), &p.repo)];
+    for (name, value) in values.into_iter().chain(branches.iter().enumerate().map(|(i, b)| (format!("b{i}"), b))) {
+        args.extend(["-f".to_owned(), format!("{name}={value}")]);
+    }
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let out = match gh(tools, &args).await {
+        // One that doesn't exist fails the call, but the others are in the answer.
+        Err(RunError::Failed { code: Some(1), stdout, .. }) if !stdout.is_empty() => stdout,
+        // Not logged here: it is asked every two minutes.
+        answer => answer.map_err(|e| kind(&e))?,
+    };
+    let v: Value = serde_json::from_slice(&out).map_err(|_| IssueProblem::Failed)?;
+    let r = v.pointer("/data/repository").filter(|r| r.is_object()).ok_or(IssueProblem::Failed)?;
+    let main = r.pointer("/defaultBranchRef/name").and_then(Value::as_str);
+    let newest = |(i, branch): (usize, &String)| {
+        let nodes = r.get(format!("b{i}"))?.get("nodes")?.as_array()?;
+        let own = nodes.iter().find(|n| n["isCrossRepository"].as_bool() == Some(false));
+        own.filter(|_| main != Some(branch.as_str())).and_then(|n| pull(p, n))
+    };
+    let by_number = numbers.iter().filter_map(|n| pull(p, r.get(format!("p{n}"))?));
+    Ok((branches.iter().enumerate().map(newest).collect(), by_number.collect()))
+}
+
+/// The pull request that `command` created, by its `output`.
+pub fn created_pull(command: &str, output: &str) -> Option<PullId> {
+    let words: Vec<&str> = command.split_whitespace().collect();
+    if !words.windows(3).any(|w| w[0].ends_with("gh") && w[1..] == ["pr", "create"]) {
+        return None;
+    }
+    output.lines().find_map(|line| {
+        let url = line.trim();
+        let mut parts = url.strip_prefix("https://github.com/")?.split('/');
+        let (owner, repo, kind, number) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+        let at = parse_remote(&format!("https://github.com/{owner}/{repo}"))?;
+        let ok = kind == "pull" && parts.next().is_none() && number.bytes().all(|b| b.is_ascii_digit());
+        Some(PullId { repo: at, number: number.parse().ok().filter(|_| ok)?, url: url.to_owned() })
+    })
+}
+
 /// The branch checked out in `folder`, from git's own files: most folders are
 /// on a main branch or in no repository, and need no `git` for that.
 fn branch_of(folder: &Path) -> Option<String> {
@@ -298,7 +315,7 @@ fn failed(why: &str) -> IssueProblem {
     IssueProblem::Failed
 }
 
-fn pull(p: &Project, n: &Value) -> Option<PullRequest> {
+fn pull(p: &Repo, n: &Value) -> Option<PullRequest> {
     Some(PullRequest {
         repo: format!("{}/{}", p.owner, p.repo),
         number: n["number"].as_u64()?,
@@ -335,20 +352,21 @@ fn info(n: &Value) -> Option<IssueInfo> {
         parent: parent(n),
         subs: subs(n),
         updated_at: n["updatedAt"].as_str().unwrap_or_default().to_owned(),
+        mine: false,
     })
 }
 
 /// The project of a remote URL: `https://github.com/o/r(.git)`,
 /// `git@github.com:o/r(.git)`, `ssh://git@github.com/o/r`, also with an SSH
 /// host alias starting `github.com-`.
-fn parse_remote(url: &str) -> Option<Project> {
+fn parse_remote(url: &str) -> Option<Repo> {
     let Remote { scheme, host, path } = split_remote(url)?;
     if scheme == "http" || (host != "github.com" && !host.starts_with("github.com-")) {
         return None;
     }
     let (owner, repo) = path.split_once('/')?;
     let name = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b));
-    (name(owner) && name(repo)).then(|| Project { owner: owner.to_owned(), repo: repo.to_owned() })
+    (name(owner) && name(repo)).then(|| Repo { owner: owner.to_owned(), repo: repo.to_owned() })
 }
 
 /// The digits at the start of `s`, if a word ends after them.
@@ -412,8 +430,12 @@ mod tests {
         std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    fn repo() -> Repo {
+        Repo { owner: "o".into(), repo: "r".into() }
+    }
+
     fn project() -> Project {
-        Project { owner: "o".into(), repo: "r".into() }
+        Project::Github(repo())
     }
 
     fn node(n: u32, title: &str, parent: Option<u32>, subs: (u32, u32)) -> String {
@@ -467,7 +489,7 @@ mod tests {
     }
 
     fn tracker_for_test() -> &'static dyn Tracker {
-        super::super::tracker()
+        &GitHub
     }
 
     #[tokio::test]
@@ -518,7 +540,7 @@ mod tests {
         std::fs::write(dir.join("a"), answer).unwrap();
         script(&dir, "gh", "cat \"$(dirname \"$0\")/a\"; exit 1");
         let branches = ["x", "y", "z"].map(String::from);
-        let (by_branch, by_number) = GitHub.pulls(&tools, &project(), &branches, &[7, 8]).await.unwrap();
+        let (by_branch, by_number) = pulls(&tools, &repo(), &branches, &[7, 8]).await.unwrap();
         let brief = |p: &PullRequest| (p.number, p.state);
         assert_eq!(by_branch.iter().map(|p| p.as_ref().map(brief)).collect::<Vec<_>>(), [Some((1, PullState::Open)), None, Some((3, PullState::Closed))]);
         assert_eq!(by_number.iter().map(brief).collect::<Vec<_>>(), [(7, PullState::Merged)]);
@@ -548,7 +570,7 @@ mod tests {
 
     #[test]
     fn a_pull_request_that_a_command_created() {
-        let made = |command: &str, output: &str| GitHub.created_pull(command, output).map(|p| (p.project.owner, p.project.repo, p.number));
+        let made = |command: &str, output: &str| created_pull(command, output).map(|p| (p.repo.owner, p.repo.repo, p.number));
         let url = "https://github.com/o/r/pull/943";
         let it = Some(("o".to_string(), "r".to_string(), 943));
         assert_eq!(made("git push && gh pr  create --title x", &format!("remote: https://github.com/o/r/pull/new/b\n{url}\n{{\"number\":1}}")), it);

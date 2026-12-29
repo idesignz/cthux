@@ -12,7 +12,7 @@ use crate::agent::text::clean_text;
 use crate::api::{bad_request, start_session, NewSession};
 use crate::authority;
 use crate::briefs::{Action, Answer, BriefBook, Part, Source, Tree};
-use crate::issues::{repo_address, tracker, IssueDetails, Project};
+use crate::issues::{repo_address, tracker, IssueDetails, Project, Tracker};
 use crate::pulls::Looks;
 use crate::registry::{now_ms, Dropped, Registry, Service};
 use crate::spawn;
@@ -36,6 +36,23 @@ const REREAD: Duration = Duration::from_secs(5 * 60);
 /// The same for a linked issue when another one is to take its place: by a
 /// drop, or by a lookup.
 const REREAD_TO_REPLACE: Duration = Duration::from_secs(30);
+
+/// Where to look for a workspace's issues.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Place {
+    folder: PathBuf,
+    source: IssueSource,
+}
+
+impl Place {
+    fn of(w: &WorkspaceInfo) -> Place {
+        Place { folder: w.folder.clone(), source: w.issues.clone() }
+    }
+
+    fn tracker(&self) -> Box<dyn Tracker> {
+        tracker(&self.source)
+    }
+}
 
 type Job = (String, Part);
 
@@ -230,6 +247,7 @@ impl Registry {
             None => {}
         }
         let folder = if news.moved { self.folder_issue(id) } else { None };
+        let source = self.place_of(id).map(|p| p.source).unwrap_or_default();
         let turn_over = news.turn_over();
         let book = &mut self.briefs;
         let mut save = false;
@@ -242,14 +260,14 @@ impl Registry {
             actions.extend(cleared);
         }
         if let Some(p) = &news.prompt {
-            actions.extend(book.prompt(id, p, &tracker().mentions(p)));
+            actions.extend(book.prompt(id, p, &tracker(&source).mentions(p)));
             save = true;
         } else if started && book.info(id).is_some_and(|b| b.not_picked_up) {
             actions.extend(book.picked_up(id, true));
             save = true;
         }
         for m in news.messages {
-            actions.extend(book.message(m, &tracker().mentions(&m.text), &Tree { sessions: &self.sessions }));
+            actions.extend(book.message(m, &tracker(&source).mentions(&m.text), &Tree { sessions: &self.sessions }));
             save = true;
         }
         // Only asks for a lookup; the book stays as it is.
@@ -261,10 +279,10 @@ impl Registry {
         (actions, save)
     }
 
-    /// The folder of the session's workspace. None: there is no such session.
-    fn folder_of(&self, id: &str) -> Option<PathBuf> {
+    /// Of the session's workspace. None: there is no such session.
+    fn place_of(&self, id: &str) -> Option<Place> {
         let workspace = workspace_of(self.live(id)?);
-        self.workspaces.iter().find(|w| w.id == workspace).map(|w| w.folder.clone())
+        self.workspaces.iter().find(|w| w.id == workspace).map(Place::of)
     }
 
     /// The live sessions of a workspace.
@@ -298,7 +316,8 @@ impl Registry {
     /// that looks into the folder of another one doesn't.
     fn folder_issue(&self, id: &str) -> Option<String> {
         let s = self.live(id).filter(|s| adapter_for(s.running_agent()).takes_prompts())?;
-        let key = tracker().from_folder(s.agent_cwd.as_ref().unwrap_or(&s.cwd), &self.folder_of(id)?)?;
+        let place = self.place_of(id)?;
+        let key = place.tracker().from_folder(s.agent_cwd.as_ref().unwrap_or(&s.cwd), &place.folder)?;
         (!self.taken(id, &key)).then_some(key)
     }
 
@@ -593,12 +612,12 @@ impl Service {
     /// Links the issue suggested for the session, if it's still open: it's
     /// read again first. False if there is no such session.
     pub(crate) async fn accept_suggestion(self: &Arc<Self>, id: &str) -> bool {
-        let suggested = self.with(|reg| Some((reg.briefs.suggestion(id)?.key.clone(), reg.folder_of(id)?)));
-        let Some((key, folder)) = suggested else {
+        let suggested = self.with(|reg| Some((reg.briefs.suggestion(id)?.key.clone(), reg.place_of(id)?)));
+        let Some((key, place)) = suggested else {
             return self.with(|reg| reg.live(id).is_some());
         };
         let at = now_ms();
-        let issue = self.read_issue(&folder, &key).await.ok().flatten();
+        let issue = self.read_issue(&place, &key).await.ok().flatten();
         self.change_brief_of(id, |book| book.accept(id, &key, issue, at))
     }
 
@@ -634,19 +653,22 @@ impl Service {
 
     /// The open issues of a workspace's project.
     pub async fn list_issues(self: &Arc<Self>, workspace: &str) -> IssueList {
-        let folder = self.with(|reg| reg.workspaces.iter().find(|w| w.id == workspace).map(|w| w.folder.clone()));
+        let place = self.with(|reg| reg.workspaces.iter().find(|w| w.id == workspace).map(Place::of));
         let at = now_ms();
         let read = async {
             let tools = &self.work.tools;
-            let folder = folder.ok_or(IssueProblem::NoProject)?;
-            let (issues, more) = tracker().list(tools, &tracker().detect(tools, &folder).await?).await?;
-            Ok((folder, issues, more))
+            let place = place.ok_or(IssueProblem::NoProject)?;
+            let tracker = place.tracker();
+            let (issues, more) = tracker.list(tools, &tracker.detect(tools, &place.folder).await?).await?;
+            Ok((place, issues, more))
         };
         let (issues, more, problem) = match read.await {
-            Ok((folder, issues, more)) => {
-                self.tool_answered();
+            Ok((place, issues, more)) => {
+                if place.source == IssueSource::Github {
+                    self.tool_answered();
+                }
                 if !more {
-                    self.feed_list(workspace, folder, &issues, at);
+                    self.feed_list(workspace, place, &issues, at);
                 }
                 (issues, more, None)
             }
@@ -658,7 +680,7 @@ impl Service {
     /// The briefs follow the workspace's complete list of open issues, as of
     /// `at`. A linked issue that isn't open or closed as the list has it is
     /// read again.
-    fn feed_list(self: &Arc<Self>, workspace: &str, folder: PathBuf, issues: &[IssueInfo], at: u64) {
+    fn feed_list(self: &Arc<Self>, workspace: &str, place: Place, issues: &[IssueInfo], at: u64) {
         let mut again = vec![];
         self.change_briefs(|reg| {
             let actions;
@@ -671,19 +693,20 @@ impl Service {
         let (svc, workspace) = (self.clone(), workspace.to_string());
         tokio::spawn(async move {
             for key in again {
-                svc.reread(&(workspace.clone(), key), &folder, Some(Duration::ZERO)).await;
+                svc.reread(&(workspace.clone(), key), &place, Some(Duration::ZERO)).await;
             }
         });
     }
 
-    async fn read_from(&self, project: &Project, key: &str) -> Result<Option<IssueDetails>, IssueProblem> {
-        tracker().read(&self.work.tools, project, key).await.inspect_err(|e| eprintln!("rlyehd: read {key}: {e:?}"))
+    async fn read_from(&self, tracker: &dyn Tracker, project: &Project, key: &str) -> Result<Option<IssueDetails>, IssueProblem> {
+        tracker.read(&self.work.tools, project, key).await.inspect_err(|e| eprintln!("rlyehd: read {key}: {e:?}"))
     }
 
-    /// Issue `key` of the folder's project; `Ok(None)` if there is none.
-    async fn read_issue(&self, folder: &Path, key: &str) -> Result<Option<IssueDetails>, IssueProblem> {
-        let project = tracker().detect(&self.work.tools, folder).await?;
-        self.read_from(&project, key).await
+    /// Issue `key` of the project there; `Ok(None)` if there is none.
+    async fn read_issue(&self, place: &Place, key: &str) -> Result<Option<IssueDetails>, IssueProblem> {
+        let tracker = place.tracker();
+        let project = tracker.detect(&self.work.tools, &place.folder).await?;
+        self.read_from(&*tracker, &project, key).await
     }
 
     async fn look_up(self: Arc<Self>, id: String, keys: Vec<String>, source: Source, under: Option<String>) {
@@ -714,15 +737,16 @@ impl Service {
     /// it's read again before another one is only suggested beside it.
     async fn find(self: &Arc<Self>, id: &str, keys: &[String], source: Source, under: Option<&str>) -> Result<(Source, Answer), IssueProblem> {
         let nothing = Ok((source, Answer::Nothing));
-        let folder = self.with(|reg| reg.folder_of(id).filter(|_| !reg.is_settled(id, keys, source, self.work.reread)));
-        let Some(folder) = folder else { return nothing };
-        let project = match tracker().detect(&self.work.tools, &folder).await {
+        let place = self.with(|reg| reg.place_of(id).filter(|_| !reg.is_settled(id, keys, source, self.work.reread)));
+        let Some(place) = place else { return nothing };
+        let tracker = place.tracker();
+        let project = match tracker.detect(&self.work.tools, &place.folder).await {
             Ok(p) => p,
             Err(IssueProblem::NoProject) => return nothing,
             Err(e) => return Err(e),
         };
         let mut short: Vec<String> = vec![];
-        for key in keys.iter().take(MAX_KEYS).filter_map(|k| tracker().short_key(&project, k)) {
+        for key in keys.iter().take(MAX_KEYS).filter_map(|k| tracker.short_key(&project, k)) {
             if !short.contains(&key) {
                 short.push(key);
             }
@@ -751,7 +775,7 @@ impl Service {
         for group in [free, taken] {
             let mut first = None;
             for key in group {
-                let Some(d) = self.read_from(&project, key).await?.filter(|d| d.issue.open) else { continue };
+                let Some(d) = self.read_from(&*tracker, &project, key).await?.filter(|d| d.issue.open) else { continue };
                 if under.is_none() || d.parent.as_deref() == under {
                     return Ok((source, Answer::Issue(d)));
                 }
@@ -763,7 +787,7 @@ impl Service {
         }
         // The sender's own issue only says what the task is a part of.
         if let Some(key) = short.iter().find(|k| is_own(k)).filter(|_| linked.is_none()) {
-            let own = self.read_from(&project, key).await?.filter(|d| d.issue.open);
+            let own = self.read_from(&*tracker, &project, key).await?.filter(|d| d.issue.open);
             return Ok((Source::Mention, own.map_or(Answer::Nothing, Answer::Issue)));
         }
         nothing
@@ -772,27 +796,27 @@ impl Service {
     /// Reads an issue in a brief again, for every session of its workspace
     /// that has it linked or suggested. `every`: see `Reads::begin`. False: it
     /// wasn't, or couldn't be read.
-    async fn reread(self: &Arc<Self>, issue: &IssueId, folder: &Path, every: Option<Duration>) -> bool {
+    async fn reread(self: &Arc<Self>, issue: &IssueId, place: &Place, every: Option<Duration>) -> bool {
         if !lock(&self.work.rereads).begin(issue, every) {
             return false;
         }
         let _over = AtEnd(|| lock(&self.work.rereads).end(issue));
         let (workspace, key) = issue;
         let at = now_ms();
-        let Ok(details) = self.read_issue(folder, key).await else { return false };
+        let Ok(details) = self.read_issue(place, key).await else { return false };
         self.change_briefs(|reg| Some(reg.reread(workspace, key, &details?, at)));
         true
     }
 
     /// An issue in the session's brief, for `reread`.
-    fn issue_of(&self, id: &str, key: impl FnOnce(&BriefBook) -> Option<String>) -> Option<(IssueId, PathBuf)> {
-        self.with(|reg| Some(((workspace_of(reg.live(id)?).to_string(), key(&reg.briefs)?), reg.folder_of(id)?)))
+    fn issue_of(&self, id: &str, key: impl FnOnce(&BriefBook) -> Option<String>) -> Option<(IssueId, Place)> {
+        self.with(|reg| Some(((workspace_of(reg.live(id)?).to_string(), key(&reg.briefs)?), reg.place_of(id)?)))
     }
 
     /// Reads the session's linked issue again, as the user asks for it.
     async fn reread_linked(self: &Arc<Self>, id: &str) {
-        if let Some((issue, folder)) = self.issue_of(id, |book| Some(book.issue(id)?.key.clone())) {
-            self.reread(&issue, &folder, None).await;
+        if let Some((issue, place)) = self.issue_of(id, |book| Some(book.issue(id)?.key.clone())) {
+            self.reread(&issue, &place, None).await;
         }
     }
 
@@ -805,7 +829,7 @@ impl Service {
             return true;
         }
         match self.issue_of(id, |book| Some(book.issue(id)?.key.clone())) {
-            Some((issue, folder)) => self.reread(&issue, &folder, Some(every)).await,
+            Some((issue, place)) => self.reread(&issue, &place, Some(every)).await,
             None => true,
         }
     }
@@ -818,8 +842,8 @@ impl Service {
         tokio::spawn(async move {
             let every = svc.work.reread;
             for (key, at) in svc.with(|reg| reg.briefs.issues_shown(&id)) {
-                if let Some((issue, folder)) = svc.issue_of(&id, |_| Some(key)).filter(|_| is_older(at, every)) {
-                    svc.reread(&issue, &folder, Some(every)).await;
+                if let Some((issue, place)) = svc.issue_of(&id, |_| Some(key)).filter(|_| is_older(at, every)) {
+                    svc.reread(&issue, &place, Some(every)).await;
                 }
             }
             if let Some((keys, under)) = svc.with(|reg| reg.briefs.retry(&id)) {
@@ -862,18 +886,18 @@ impl Service {
         }
         let first = self.with(|reg| {
             let s = reg.may_start(id, key, unsent(), replace)?;
-            Ok::<_, Box<Response>>((s.name.clone(), s.socket.clone(), reg.folder_of(id).unwrap_or_default()))
+            Ok::<_, Box<Response>>((s.name.clone(), s.socket.clone(), reg.place_of(id).unwrap_or_default()))
         });
-        let (name, socket, folder) = match first {
+        let (name, socket, place) = match first {
             Ok(s) => s,
             Err(answer) => return *answer,
         };
         let at = now_ms();
-        let details = match self.read_dropped(&folder, key).await {
+        let details = match self.read_dropped(&place, key).await {
             Ok(d) => d,
             Err(answer) => return *answer,
         };
-        let phrase = tracker().phrase(&details.issue);
+        let phrase = place.tracker().phrase(&details.issue);
         let key = details.issue.key.clone();
         let cannot_type = |why: String| bad_request(format!("cthux couldn't type into {name}: {why}."));
         // Before the check, as it may take a while too.
@@ -1022,12 +1046,12 @@ impl Service {
 
     /// The issue the user dropped, which is open; else the answer that says
     /// why it can't be started.
-    async fn read_dropped(&self, folder: &Path, key: &str) -> Result<IssueDetails, Box<Response>> {
-        Err(Box::new(match self.read_issue(folder, key).await {
+    async fn read_dropped(&self, place: &Place, key: &str) -> Result<IssueDetails, Box<Response>> {
+        Err(Box::new(match self.read_issue(place, key).await {
             Ok(Some(d)) if d.issue.open => return Ok(d),
             Ok(Some(_)) => Response::Blocked { blocked: Blocked::NotOpen },
             Ok(None) => bad_request(format!("Couldn't read {key}.")),
-            Err(why) => bad_request(format!("Couldn't read {key}. {}", tracker().advice(why))),
+            Err(why) => bad_request(format!("Couldn't read {key}. {}", place.tracker().advice(why))),
         }))
     }
 
@@ -1056,12 +1080,13 @@ impl Service {
             }
         }
         let at = now_ms();
-        let details = match self.read_dropped(&ws.folder, key).await {
+        let place = Place::of(&ws);
+        let details = match self.read_dropped(&place, key).await {
             Ok(d) => d,
             Err(answer) => return *answer,
         };
         // As things are now: reading the issue took a while.
-        let place = self.with(|reg| {
+        let below = self.with(|reg| {
             let Some(p) = parent else {
                 return Ok(details.parent.as_deref().and_then(|i| reg.only_one_on(workspace, i)));
             };
@@ -1076,7 +1101,7 @@ impl Service {
                 None => Ok(Some(p.to_string())),
             }
         });
-        let parent = match place {
+        let parent = match below {
             Ok(parent) => parent,
             Err(answer) => return answer,
         };
@@ -1099,6 +1124,7 @@ impl Service {
             orchestrator: false,
             answers: false,
             instructions: None,
+            prompt: Some(place.tracker().phrase(&details.issue)),
             issue: Some(Dropped { details, at }),
         };
         start_session(self, res, new).await

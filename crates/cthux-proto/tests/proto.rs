@@ -224,7 +224,7 @@ fn new_shapes() {
     let session: SessionInfo = serde_json::from_str(PLAN1_SESSION).unwrap();
     let e = Event::SessionUpdated { session };
     assert!(serde_json::to_string(&e).unwrap().starts_with(r#"{"type":"session_updated""#));
-    let ws = WorkspaceInfo { id: DEFAULT_WORKSPACE_ID.into(), name: "default".into(), folder: "/tmp".into(), tidy: false };
+    let ws = WorkspaceInfo { id: DEFAULT_WORKSPACE_ID.into(), name: "default".into(), folder: "/tmp".into(), tidy: false, issues: Default::default() };
     let r = Response::Workspaces { workspaces: vec![ws.clone()] };
     assert!(serde_json::to_string(&r).unwrap().starts_with(r#"{"type":"workspaces""#));
     assert!(serde_json::to_string(&Event::WorkspaceAdded { workspace: ws.clone() }).unwrap().contains(r#""type":"workspace_added""#));
@@ -268,7 +268,7 @@ fn v5_shapes() {
         serde_json::to_string(&Request::SetTidy { workspace: "w".into(), tidy: true }).unwrap(),
         r#"{"op":"set_tidy","workspace":"w","tidy":true}"#
     );
-    let ws = WorkspaceInfo { id: "w".into(), name: "W".into(), folder: "/tmp".into(), tidy: true };
+    let ws = WorkspaceInfo { id: "w".into(), name: "W".into(), folder: "/tmp".into(), tidy: true, issues: Default::default() };
     let json = serde_json::to_string(&Event::WorkspaceUpdated { workspace: ws.clone() }).unwrap();
     assert!(json.starts_with(r#"{"type":"workspace_updated""#), "{json}");
     assert_eq!(serde_json::from_str::<Event>(&json).unwrap(), Event::WorkspaceUpdated { workspace: ws });
@@ -525,7 +525,8 @@ fn issue_session_names() {
         ("My  Shop!", "#7", "my-shop-7"),
         ("Umzüge Groß", "#7", "umzuege-gross-7"),
         ("🚚 / 東京", "#858", "issue-858"),
-        ("shop", "SHOP-12", "shop-shop-12"),
+        ("shop", "SHOP-12", "shop-12"),
+        ("Web", "SHOP-12", "shop-12"),
         (long.as_str(), "#12345", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-12345"),
         // Cut right after a dash.
         ("aaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbb", "#12345", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaa-12345"),
@@ -740,4 +741,19 @@ fn v19_shapes() {
     let a = Response::RepoAddress { url: Some("https://github.com/o/r".into()) };
     assert_eq!(serde_json::to_string(&a).unwrap(), r#"{"type":"repo_address","url":"https://github.com/o/r"}"#);
     assert_eq!(serde_json::from_str::<Response>(r#"{"type":"repo_address","url":null}"#).unwrap(), Response::RepoAddress { url: None });
+}
+
+#[test]
+fn a_workspace_without_a_source_uses_github() {
+    let ws: WorkspaceInfo = serde_json::from_str(r#"{"id":"w","name":"W","folder":"/tmp"}"#).unwrap();
+    assert_eq!(ws.issues, IssueSource::Github);
+    assert!(!serde_json::to_string(&ws).unwrap().contains("issues"), "an older rlyehd can read it");
+}
+
+#[test]
+fn a_linear_source_round_trips() {
+    let json = r#"{"id":"w","name":"W","folder":"/tmp","tidy":false,"issues":{"tracker":"linear","team":{"id":"t1","key":"SHOP","name":"Webshop"}}}"#;
+    let ws: WorkspaceInfo = serde_json::from_str(json).unwrap();
+    assert_eq!(ws.issues, IssueSource::Linear { team: LinearTeam { id: "t1".into(), key: "SHOP".into(), name: "Webshop".into() } });
+    assert_eq!(serde_json::to_string(&ws).unwrap(), json);
 }
