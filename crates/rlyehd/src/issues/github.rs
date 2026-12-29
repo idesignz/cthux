@@ -1,7 +1,7 @@
 //! GitHub issues, read through the user's `gh`.
 
 use super::address::{split_remote, Remote};
-use super::{origin, Access, Fut, GIT_LIMIT, IssueDetails, Mention, Project, PullId, Pulls, Repo, Tracker};
+use super::{origin, phrases, Access, Fut, GIT_LIMIT, IssueDetails, Mention, Project, PullId, Pulls, Repo, Tracker};
 use crate::agent::text::clean_text;
 use crate::tools::{RunError, Tools};
 use cthux_proto::{IssueInfo, IssueProblem, IssueRef, PullRequest, PullState, SubIssues};
@@ -15,9 +15,10 @@ const GH_LIMIT: Duration = Duration::from_secs(20);
 const PAGE: usize = 100;
 const PAGES: usize = 5;
 const SUBS: &str = "subIssuesSummary{completed total}";
-/// How the text for an issue with open sub-issues begins, `{}` being its
-/// key. `phrase` types it and `mentions` recognises it.
-const PARENT_PHRASE: &str = "Read gh issue {} and its open sub-issues";
+/// What the typed text calls an issue: `gh issue #12`.
+const WORD: &str = "gh";
+/// What may stand between "work on" and the number.
+const FILLERS: &[&str] = &["gh", "github", "issue", "the"];
 
 pub(super) struct GitHub;
 
@@ -128,13 +129,7 @@ impl Tracker for GitHub {
     }
 
     fn phrase(&self, issue: &IssueRef) -> String {
-        match issue.subs {
-            Some(SubIssues { done, total }) if done < total => format!(
-                "{} and suggest how to split them across sessions. Don't start working on it until I say so.",
-                PARENT_PHRASE.replace("{}", &issue.key)
-            ),
-            _ => format!("work on gh issue {}", issue.key),
-        }
+        phrases::phrase(WORD, issue)
     }
 
     fn mentions(&self, text: &str) -> Vec<Mention> {
@@ -143,7 +138,7 @@ impl Tracker for GitHub {
             Some(m) => m.phrase |= phrase,
             None => found.push(Mention { key, phrase }),
         };
-        let parent = parent_phrase_key(text);
+        let parent = phrases::parent_key_at(WORD, text, |s| number_at(s.strip_prefix('#')?).map(|n| 1 + n.len()));
         let bytes = text.as_bytes();
         let mut i = 0;
         while i < bytes.len() {
@@ -157,14 +152,14 @@ impl Tracker for GitHub {
                 let prev = text[..i].chars().next_back();
                 if !prev.is_some_and(|c| c.is_alphanumeric() || "_-/&=?".contains(c)) {
                     if let Some(n) = number_at(&rest[1..]) {
-                        add(format!("#{n}"), after_work_on(&text[..i]) || parent == Some(i));
+                        add(format!("#{n}"), phrases::after_work_on(&text[..i], FILLERS) || parent == Some(i));
                         i += 1 + n.len();
                         continue;
                     }
                 }
             } else if rest.starts_with("https://github.com/") {
                 if let Some((o, r, n, len)) = issue_url(rest) {
-                    add(format!("{o}/{r}#{n}"), after_work_on(&text[..i]));
+                    add(format!("{o}/{r}#{n}"), phrases::after_work_on(&text[..i], FILLERS));
                     i += len;
                     continue;
                 }
@@ -386,29 +381,6 @@ fn issue_url(s: &str) -> Option<(&str, &str, &str, usize)> {
     }
     let n = number_at(tail)?;
     Some((owner, repo, n, s.len() - tail.len() + n.len()))
-}
-
-/// `before` ends with `work on`, then only `gh`, `github`, `issue` or `the`.
-fn after_work_on(before: &str) -> bool {
-    let mut words = before.split_whitespace().rev().map(str::to_ascii_lowercase);
-    let mut w = words.next();
-    while matches!(w.as_deref(), Some("gh" | "github" | "issue" | "the")) {
-        w = words.next();
-    }
-    w.as_deref() == Some("on") && words.next().as_deref() == Some("work")
-}
-
-/// Where the key is if `text` begins with `PARENT_PHRASE`, in any case.
-fn parent_phrase_key(text: &str) -> Option<usize> {
-    let (before, after) = PARENT_PHRASE.split_once("{}")?;
-    let begins = |s: &str, with: &str| s.get(..with.len()).is_some_and(|s| s.eq_ignore_ascii_case(with));
-    let at = text.len() - text.trim_start().len();
-    if !begins(&text[at..], before) {
-        return None;
-    }
-    let at = at + before.len();
-    let number = number_at(text[at..].strip_prefix('#')?)?;
-    begins(&text[at + 1 + number.len()..], after).then_some(at)
 }
 
 #[cfg(test)]

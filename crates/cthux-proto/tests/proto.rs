@@ -96,7 +96,7 @@ fn version_and_shutdown_json_shapes() {
     assert_eq!(serde_json::to_string(&Request::Version).unwrap(), r#"{"op":"version"}"#);
     assert_eq!(serde_json::to_string(&Request::Shutdown).unwrap(), r#"{"op":"shutdown"}"#);
     let v = Response::Version { version: "0.1.0".into(), build: "0123abcd".into(), proto: CONTROL_PROTO_VERSION, pid: 42 };
-    let json = r#"{"type":"version","version":"0.1.0","build":"0123abcd","proto":19,"pid":42}"#;
+    let json = r#"{"type":"version","version":"0.1.0","build":"0123abcd","proto":20,"pid":42}"#;
     assert_eq!(serde_json::to_string(&v).unwrap(), json);
     assert_eq!(serde_json::from_str::<Response>(json).unwrap(), v);
 }
@@ -735,7 +735,7 @@ fn v18_shapes() {
 
 #[test]
 fn v19_shapes() {
-    assert_eq!(CONTROL_PROTO_VERSION, 19);
+    assert!(CONTROL_PROTO_VERSION >= 19);
     let r = Request::RepoAddress { id: "ab12cd34".into() };
     assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"op":"repo_address","id":"ab12cd34"}"#);
     let a = Response::RepoAddress { url: Some("https://github.com/o/r".into()) };
@@ -763,4 +763,18 @@ fn a_secret_isnt_shown() {
     let req: Request = serde_json::from_str(r#"{"op":"connect_linear","key":"lin_api_x"}"#).unwrap();
     assert_eq!(req, Request::ConnectLinear { key: Secret::new("lin_api_x") });
     assert_eq!(format!("{req:?}"), "ConnectLinear { key: Secret(…) }");
+}
+
+#[test]
+fn v20_shapes() {
+    assert_eq!(CONTROL_PROTO_VERSION, 20);
+    let team = LinearTeam { id: "t1".into(), key: "SHOP".into(), name: "Webshop".into() };
+    let set = Request::SetIssueSource { workspace: "w".into(), source: IssueSource::Linear { team: team.clone() } };
+    let json = r#"{"op":"set_issue_source","workspace":"w","source":{"tracker":"linear","team":{"id":"t1","key":"SHOP","name":"Webshop"}}}"#;
+    assert_eq!(serde_json::to_string(&set).unwrap(), json);
+    let status = Response::Linear { status: LinearStatus::Connected { name: "Ada".into(), organisation: "Acme".into() } };
+    let json = r#"{"type":"linear","status":{"state":"connected","name":"Ada","organisation":"Acme"}}"#;
+    assert_eq!(serde_json::to_string(&status).unwrap(), json);
+    let teams = Response::LinearTeams { teams: vec![team], problem: Some(IssueProblem::KeyRefused) };
+    assert_eq!(serde_json::from_str::<Response>(&serde_json::to_string(&teams).unwrap()).unwrap(), teams);
 }

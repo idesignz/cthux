@@ -13,6 +13,7 @@ pub mod dialogs;
 pub mod end;
 mod headline;
 pub mod issues;
+mod linear_setup;
 pub mod messages;
 pub mod pulls;
 pub mod question;

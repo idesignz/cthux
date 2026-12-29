@@ -54,6 +54,8 @@ impl Place {
     }
 }
 
+const SOURCE_CHANGED: &str = "The issues of this workspace come from somewhere else now. Drop it again.";
+
 type Job = (String, Part);
 
 /// The parts to write, one at a time.
@@ -815,6 +817,19 @@ impl Service {
         self.with(|reg| Some(((workspace_of(reg.live(id)?).to_string(), key(&reg.briefs)?), reg.place_of(id)?)))
     }
 
+    /// After a change of the workspace's source: the sessions' issues go, and
+    /// their folders may name new ones.
+    pub(crate) fn forget_issues(&self, reg: &mut Registry, workspace: &str) -> Vec<Action> {
+        let mut actions = vec![];
+        for id in reg.sessions_in(workspace) {
+            actions.extend(reg.briefs.forget_issue(&id));
+            let key = reg.folder_issue(&id);
+            actions.extend(reg.briefs.folder(&id, key.as_deref()));
+        }
+        self.save_briefs(reg);
+        actions
+    }
+
     /// Reads the session's linked issue again, as the user asks for it.
     async fn reread_linked(self: &Arc<Self>, id: &str) {
         if let Some((issue, place)) = self.issue_of(id, |book| Some(book.issue(id)?.key.clone())) {
@@ -912,6 +927,9 @@ impl Service {
         // user has typed. Linked under the same lock, so that a second drop
         // finds it; typed right after it.
         let linked = self.with(|reg| {
+            if reg.place_of(id).as_ref() != Some(&place) {
+                return Err(Box::new(bad_request(SOURCE_CHANGED.into())));
+            }
             reg.may_start(id, &key, unsent(), replace)?;
             let before = replace.and_then(|_| reg.briefs.link_before(id));
             if reg.briefs.issue(id).is_some_and(|i| replace == Some(i.key.as_str())) {
@@ -1089,6 +1107,9 @@ impl Service {
         };
         // As things are now: reading the issue took a while.
         let below = self.with(|reg| {
+            if reg.workspaces.iter().any(|w| w.id == workspace && Place::of(w) != place) {
+                return Err(bad_request(SOURCE_CHANGED.into()));
+            }
             let Some(p) = parent else {
                 return Ok(details.parent.as_deref().and_then(|i| reg.only_one_on(workspace, i)));
             };

@@ -159,7 +159,20 @@ async fn handle(svc: &Arc<Service>, req: Request, events: &mut Option<broadcast:
             svc.set_brief_writer(writer);
             Response::Ok
         }
-        Request::ConnectLinear { .. } => bad_request("not yet".into()),
+        Request::ConnectLinear { key } => match svc.connect_linear(&key).await {
+            Ok(status) => Response::Linear { status },
+            Err(e) => bad_request(format!("The key can't be kept: {e}.")),
+        },
+        Request::GetLinear => Response::Linear { status: svc.linear_status().await },
+        Request::DisconnectLinear => match svc.disconnect_linear().await {
+            Ok(()) => Response::Ok,
+            Err(e) => bad_request(format!("The key can't be removed: {e}.")),
+        },
+        Request::ListLinearTeams => match svc.linear_teams().await {
+            Ok(teams) => Response::LinearTeams { teams, problem: None },
+            Err(problem) => Response::LinearTeams { teams: vec![], problem: Some(problem) },
+        },
+        Request::SetIssueSource { workspace, source } => found(svc.set_issue_source(&workspace, source), &workspace),
         Request::GetBriefSettings => Response::BriefSettings { settings: svc.brief_settings() },
         Request::MarkChild { by, name, done } => match svc.mark_child(&by, &name, done) {
             Ok(()) => Response::Ok,
