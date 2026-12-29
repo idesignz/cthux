@@ -3,6 +3,7 @@ import { isCreateError, setOrchestrator } from "./bridge";
 import { AnswersField, AutoModeHint, InstructionsField, ORCHESTRATOR_HINT, ownInstructions, useOrchestratorText } from "./InstructionsField";
 import { toldBy } from "./orchestrator";
 import type { SessionInfo } from "./protocol";
+import { useEsc } from "./useFormDialog";
 
 interface Props {
   session: SessionInfo;
@@ -47,17 +48,13 @@ export function OrchestratorDialog({ session: s, sessions, onClose }: Props) {
   const close = () => {
     if (!busy) onClose();
   };
+  const esc = useEsc(close);
 
   return (
     <div
       className="overlay"
       onMouseDown={(e) => e.target === e.currentTarget && close()}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          close();
-        }
-      }}
+      {...esc}
     >
       <form className="dialog orchestrator-dialog" ref={formRef} tabIndex={-1} onSubmit={submit} aria-label="Orchestrator">
         <h2>{s.orchestrator ? `${s.name} is an orchestrator` : `Make ${s.name} an orchestrator`}</h2>

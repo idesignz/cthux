@@ -98,6 +98,8 @@ interface Props {
   /** The workspace's arranged state, to show before rlyehd's echo arrives. */
   onTidy: (tidy: boolean) => void;
   onCreated: (s: SessionInfo) => void;
+  /** A session couldn't be started, and its dialog is hidden already. */
+  onLateError: (name: string, why: string) => void;
   onOrchestrator: (s: SessionInfo) => void;
   onRestart: (s: SessionInfo) => void;
   /** Shows every terminal side by side instead. */
@@ -147,7 +149,7 @@ export function Canvas(props: Props) {
   );
 }
 
-function Flow({ ref, workspace, sessions, messages, briefs, briefFor, onBrief, live, perRow, liveSize, selected, term, active, back, onSelect, onLive, onLiveAll, onMoved, onMoveFailed, onTidy, onCreated, onOrchestrator, onRestart, onGrid, onGoTo, onAppAction }: Props) {
+function Flow({ ref, workspace, sessions, messages, briefs, briefFor, onBrief, live, perRow, liveSize, selected, term, active, back, onSelect, onLive, onLiveAll, onMoved, onMoveFailed, onTidy, onCreated, onLateError, onOrchestrator, onRestart, onGrid, onGoTo, onAppAction }: Props) {
   const rf = useReactFlow<SessionFlowNode>();
   const wrapRef = useRef<HTMLDivElement>(null);
   const flow = useMemo(() => toFlow(sessions, workspace, live, selected, perRow, liveSize), [sessions, workspace, live, selected, perRow, liveSize]);
@@ -638,6 +640,7 @@ function Flow({ ref, workspace, sessions, messages, briefs, briefFor, onBrief, l
             aimAt({ show: s.id });
             onCreated(s);
           }}
+          onLateError={onLateError}
         />
       )}
     </NodeActionsContext.Provider>

@@ -39,6 +39,8 @@ If something is wrong, the dialog stays open and says what: <!-- claim: session.
 - **That folder doesn't exist.** Enter one that does. <!-- claim: session.folder-missing -->
 - **That name is taken.** Click **Use …** next to it to take the free name that cthux offers. <!-- claim: session.name-taken -->
 
+If a new session or workspace takes longer than 15 seconds, **Cancel** becomes **Hide**. Hide closes the dialog, and cthux goes on in the background. <!-- claim: session.hide --> If it fails after that, cthux tells you why. <!-- claim: session.hide-failed -->
+
 ![A workspace with one session: its card in the middle of the canvas, and its row in the left menu](images/session-card.png)
 
 ## Use its terminal

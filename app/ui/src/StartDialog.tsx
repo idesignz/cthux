@@ -98,8 +98,8 @@ function contentOf({ session, worker, issue, why, onShowBrief, onOpenTerminal, o
   }
 }
 
-/** The answer to a drop can take seconds, and you may be typing by then: keys pressed this soon weren't meant for the dialog. */
-const UNREAD_MS = 800;
+/** An answer can take seconds, and you may be typing by then: keys pressed this soon weren't meant for the dialog. */
+export const UNREAD_MS = 800;
 
 /** Says why a dropped issue wasn't started, and offers what helps. With several ways on, the first one, which types into no session, has the focus. */
 export function StartDialog(props: Props) {

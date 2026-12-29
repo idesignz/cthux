@@ -53,6 +53,8 @@ The keys that move and delete work in the shell zsh and in programs that know th
 
 While a dialog is open, the shortcuts from ⌘T to ⌘, in the table do nothing. <!-- claim: shortcuts.dialog -->
 
+In full-size, ⌘T goes back to the canvas and opens the dialog **New session** there. <!-- claim: shortcuts.new-from-full-size -->
+
 In full-size you can also click a session of another workspace in the left menu. It is shown full-size, and you can type right away. <!-- claim: shortcuts.full-size-jump -->
 
 ### What the terminal gets

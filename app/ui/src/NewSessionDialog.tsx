@@ -6,6 +6,7 @@ import { AnswersField, AutoModeHint, InstructionsField, ORCHESTRATOR_HINT, ownIn
 import { validateName } from "./names";
 import { orchestratorBelow } from "./orchestrator";
 import { runningAgent, type Agent, type CreateError, type Pos, type SessionInfo } from "./protocol";
+import { useFormDialog } from "./useFormDialog";
 
 interface Props {
   /** The session the new one is dragged out of; null for a root. */
@@ -17,10 +18,13 @@ interface Props {
   /** The folder it starts in unless changed; relative input starts here too. */
   folder: string;
   onClose: () => void;
+  /** Not called once the dialog is hidden: you may be busy elsewhere, and the session comes as an event. */
   onCreated: (s: SessionInfo) => void;
+  /** It failed after the dialog was hidden. */
+  onLateError: (name: string, why: string) => void;
 }
 
-export function NewSessionDialog({ parent, sessions, workspace, position, folder: base, onClose, onCreated }: Props) {
+export function NewSessionDialog({ parent, sessions, workspace, position, folder: base, onClose, onCreated, onLateError }: Props) {
   const nameId = useId();
   const [name, setName] = useState("");
   const [agent, setAgent] = useState<Agent>(parent ? runningAgent(parent) : "claude");
@@ -33,6 +37,7 @@ export function NewSessionDialog({ parent, sessions, workspace, position, folder
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<CreateError | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const { hidden, closing, overlay } = useFormDialog(busy, onClose);
 
   useEffect(() => nameRef.current?.focus(), []);
 
@@ -57,9 +62,11 @@ export function NewSessionDialog({ parent, sessions, workspace, position, folder
         ...(position && { x: Math.round(position.x), y: Math.round(position.y) }),
         ...(orchestrator && { orchestrator, answers, instructions: own }),
       });
-      onCreated(s);
+      if (!hidden.current) onCreated(s);
     } catch (x) {
-      setErr(isCreateError(x) ? x : { code: "spawn_failed", message: String(x), suggestion: null });
+      const e: CreateError = isCreateError(x) ? x : { code: "spawn_failed", message: String(x), suggestion: null };
+      if (hidden.current) onLateError(name.trim(), e.message);
+      else setErr(e);
     } finally {
       setBusy(false);
     }
@@ -69,22 +76,8 @@ export function NewSessionDialog({ parent, sessions, workspace, position, folder
   const taken = fieldErr("name_taken");
   const otherErr = err && !["name_taken", "name_invalid", "cwd_missing"].includes(err.code) ? err : null;
 
-  // Once Create is sent the session is coming: the dialog stays until it is there.
-  const close = () => {
-    if (!busy) onClose();
-  };
-
   return (
-    <div
-      className="overlay"
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          close();
-        }
-      }}
-    >
+    <div className="overlay" {...overlay}>
       {/* It can have the focus: a click on its text must not give the keyboard to what is behind it. */}
       <form className="dialog" tabIndex={-1} onSubmit={submit} aria-label="New session">
         <h2>{parent ? `New session from ${parent.name}` : "New session"}</h2>
@@ -182,9 +175,7 @@ export function NewSessionDialog({ parent, sessions, workspace, position, folder
         {otherErr && <p className="error">Couldn't start the session: {otherErr.message}</p>}
 
         <div className="actions">
-          <button type="button" onClick={close} disabled={busy}>
-            Cancel
-          </button>
+          <button type="button" {...closing} />
           <button type="submit" className="primary" disabled={busy}>
             {busy ? "Starting…" : "Create"}
           </button>

@@ -237,6 +237,26 @@ test("⌘T [shortcuts.new-session]", async ({ cthux }) => {
   await expect(cthux.card("build")).toBeVisible();
 });
 
+test("⌘T in full-size [shortcuts.new-from-full-size]", async ({ cthux }) => {
+  await shell(cthux);
+  await press(cthux, "Meta+Enter");
+  await expect(full(cthux, "build").locator(".xterm-rows")).toBeVisible();
+  // As a reader would, from the terminal.
+  await full(cthux, "build").locator(".term-host").click();
+  await press(cthux, "Meta+t");
+  await expect(full(cthux, "build")).toHaveCount(0);
+  const form = cthux.page.getByRole("form", { name: "New session" });
+  await expect(form.getByRole("heading")).toHaveText("New session");
+  await expect(form.getByLabel("Name")).toBeFocused();
+  await cthux.page.keyboard.type("docs");
+  await form.getByRole("radio", { name: "Shell" }).click();
+  await form.getByRole("button", { name: "Create" }).click();
+  await expect(cthux.card("docs")).toBeInViewport();
+  // Beside the other one, not on top of it.
+  const [a, b] = [(await cthux.card("build").boundingBox())!, (await cthux.card("docs").boundingBox())!];
+  expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+});
+
 test("⌘↩ [shortcuts.full-size]", async ({ cthux }) => {
   await shell(cthux);
   await press(cthux, "Meta+Enter");
