@@ -172,8 +172,8 @@ async fn repo_address(state: State<'_, AppState>, id: String) -> Result<Option<S
 }
 
 #[tauri::command]
-async fn list_issues(state: State<'_, AppState>, workspace: String) -> Result<IssueList, CreateError> {
-    state.client.list_issues(&workspace).await
+async fn list_issues(state: State<'_, AppState>, workspace: String, asked: bool) -> Result<IssueList, CreateError> {
+    state.client.list_issues(&workspace, asked).await
 }
 
 /// `None`: started. Can take many seconds (rlyehd reads the issue first).

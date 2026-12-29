@@ -369,8 +369,13 @@ pub enum Request {
     /// Where the repository that session `id` works in is on the web:
     /// answered with `Response::RepoAddress`.
     RepoAddress { id: String },
-    /// Answered with `Response::Issues`.
-    ListIssues { workspace: String },
+    /// Answered with `Response::Issues`. `asked`: by the user, so that macOS
+    /// may ask them for the Linear key again after a no.
+    ListIssues {
+        workspace: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        asked: bool,
+    },
     /// Start work on an issue in session `id`: answered `Ok`, or
     /// `Response::Blocked`. `unsent`: its prompt holds text that isn't sent
     /// yet, which blocks it; false once the user agreed to send that along.

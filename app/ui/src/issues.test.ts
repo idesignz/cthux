@@ -112,7 +112,7 @@ describe("issues_of_linear", () => {
     expect(keys(list)).toEqual(["SHOP-2", "SHOP-4", "SHOP-1", "SHOP-3"]);
   });
 
-  it("say what is wrong in Linear's words [linear.denied]", () => {
+  it("say what is wrong in Linear's words", () => {
     const linear: IssueSource = { tracker: "linear", team: { id: "t", key: "SHOP", name: "Webshop" } };
     expect(problemText("signed_out", null, linear)).toBe("Connect Linear in Settings to see issues.");
     expect(problemText("key_refused", null, linear)).toBe("Linear doesn't accept the key any more. Enter a new one in Settings.");

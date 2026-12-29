@@ -16,7 +16,8 @@ export function LinearSetting({ onChanged }: { onChanged: () => void }) {
   /** With the key that is kept; null: not known yet. */
   const [status, setStatus] = useState<LinearStatus | null>(null);
   const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
+  /** What is under way. */
+  const [busy, setBusy] = useState<string | null>(null);
   /** How the last try went; null: none since. */
   const [said, setSaid] = useState<string | null>(null);
   const alive = useRef(true);
@@ -29,21 +30,30 @@ export function LinearSetting({ onChanged }: { onChanged: () => void }) {
     return () => void (alive.current = false);
   }, []);
 
-  const run = async (what: () => Promise<void>) => {
+  const controls = useRef<HTMLDivElement>(null);
+  /** The focus was on a control that goes: without another one, the dialog would hear no keys. */
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (refocus.current) controls.current?.querySelector<HTMLElement>("input, button")?.focus();
+    refocus.current = false;
+  }, [status]);
+
+  const run = async (says: string, what: () => Promise<void>) => {
     if (busy) return;
-    setBusy(true);
+    refocus.current = controls.current?.contains(document.activeElement) ?? false;
+    setBusy(says);
     setSaid(null);
     try {
       await what();
     } catch (e) {
       if (alive.current) setSaid(isCreateError(e) ? e.message : String(e));
     } finally {
-      if (alive.current) setBusy(false);
+      if (alive.current) setBusy(null);
     }
   };
   const connect = () =>
     key.trim() &&
-    run(async () => {
+    run("Connecting…", async () => {
       const s = await connectLinear(key);
       if (s.state === "connected") onChanged();
       if (!alive.current) return;
@@ -52,18 +62,18 @@ export function LinearSetting({ onChanged }: { onChanged: () => void }) {
       setKey("");
     });
   const disconnect = () =>
-    run(async () => {
+    run("Disconnecting…", async () => {
       await disconnectLinear();
       onChanged();
       if (alive.current) setStatus({ state: "not_connected" });
     });
 
   const connected = status?.state === "connected";
-  const line = busy ? "Connecting…" : (said ?? (status === null || status.state === "connected" ? "" : WHY[status.state]));
+  const line = busy ?? (said ?? (status === null || status.state === "connected" ? "" : WHY[status.state]));
   return (
     <div className="setting">
       <label htmlFor={id}>Linear</label>
-      <div className="linear-key">
+      <div className="linear-key" ref={controls}>
         {status !== null && !connected && (
           <>
             <input
@@ -79,13 +89,13 @@ export function LinearSetting({ onChanged }: { onChanged: () => void }) {
                 if (e.key === "Enter") void connect();
               }}
             />
-            <button type="button" className="setting-button" disabled={busy || !key.trim()} onClick={() => void connect()}>
+            <button type="button" className="setting-button" disabled={busy !== null || !key.trim()} onClick={() => void connect()}>
               Connect
             </button>
           </>
         )}
         {status !== null && status.state !== "not_connected" && (
-          <button type="button" className="setting-button" disabled={busy} onClick={() => void disconnect()}>
+          <button type="button" className="setting-button" disabled={busy !== null} onClick={() => void disconnect()}>
             Disconnect
           </button>
         )}

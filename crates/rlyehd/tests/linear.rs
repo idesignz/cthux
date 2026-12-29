@@ -6,6 +6,7 @@ mod common;
 use common::{wait_for, Daemon, T};
 use cthux_proto::*;
 use serde_json::{json, Value};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -132,7 +133,12 @@ impl Lab {
     }
 
     fn issues(&self) -> IssueList {
-        match self.ask(Request::ListIssues { workspace: self.web.id.clone() }) {
+        self.issues_if(false)
+    }
+
+    /// `asked`: by the user, not by the clock.
+    fn issues_if(&self, asked: bool) -> IssueList {
+        match self.ask(Request::ListIssues { workspace: self.web.id.clone(), asked }) {
             Response::Issues { list } => list,
             r => panic!("{r:?}"),
         }
@@ -361,6 +367,34 @@ fn a_revoked_key_is_told() {
     lab.write("linear/status", "401");
     assert_eq!(lab.issues().problem, Some(IssueProblem::KeyRefused));
     assert_eq!(lab.status(), LinearStatus::KeyRefused);
+}
+
+/// claim: linear.denied
+#[test]
+fn a_denied_key_is_only_asked_for_again_by_the_user() {
+    let mut lab = Lab::with_shop();
+    let key = lab.d.home.0.join("linear-key");
+    lab.d.kill_rlyehd();
+    std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o000)).unwrap();
+    lab.d.spawn(&[]);
+    assert_eq!(lab.issues().problem, Some(IssueProblem::KeyDenied));
+    std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(lab.issues().problem, Some(IssueProblem::KeyDenied));
+    assert_eq!(lab.issues_if(true).problem, None);
+}
+
+#[test]
+fn a_renamed_team_keeps_its_place() {
+    let lab = Lab::with_shop();
+    lab.issue(7, "Footer");
+    let id = lab.claude("w", "");
+    assert_eq!(lab.drop_on(&id, "SHOP-7"), Response::Ok);
+    let named = |key: &str, name: &str| IssueSource::Linear { team: LinearTeam { id: "t1".into(), key: key.into(), name: name.into() } };
+    lab.source(named("SHOP", "Shop"));
+    assert_eq!((lab.workspace().issues, lab.linked(&id).as_deref()), (named("SHOP", "Shop"), Some("SHOP-7")));
+    // Its issues have other keys now.
+    lab.source(named("STORE", "Shop"));
+    assert_eq!((lab.workspace().issues, lab.linked(&id)), (named("STORE", "Shop"), None));
 }
 
 #[test]

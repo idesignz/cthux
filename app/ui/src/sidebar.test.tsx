@@ -334,6 +334,14 @@ describe("the issue list", () => {
       expect(screen.getByText("Linear doesn't accept the key any more. Enter a new one in Settings.")).toBeTruthy();
     });
 
+    it("only_a_click_asks_for_the_key_again", async () => {
+      await show({ workspaces: [linear] });
+      expect(list).toHaveBeenLastCalledWith("a", false);
+      fireEvent.click(screen.getByRole("button", { name: "Refresh issues" }));
+      expect(list).toHaveBeenLastCalledWith("a", true);
+      await flush();
+    });
+
     it("a_late_answer_of_the_old_source_isnt_shown", async () => {
       let done = (_l: IssueList) => {};
       list.mockImplementationOnce(() => new Promise((r) => (done = r)));
@@ -448,7 +456,7 @@ describe("the issue list", () => {
     expect(screen.queryByRole("searchbox")).toBeNull();
     fold();
     await go(0);
-    expect(list.mock.calls).toEqual([["b"]]);
+    expect(list.mock.calls).toEqual([["b", false]]);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "745" } });
     // Folded and back within two minutes: as it was.
     fold();

@@ -65,7 +65,7 @@ export function IssueList({ workspace, sessions, briefs, onShow, onPress, onSour
     return () => void (alive.current = false);
   }, []);
 
-  const load = useCallback((workspace: string, id: string): Promise<void> => {
+  const load = useCallback((workspace: string, id: string, asked = false): Promise<void> => {
     const running = inflight.current.get(id);
     if (running) return running;
     startedAt.current.set(id, Date.now());
@@ -76,7 +76,7 @@ export function IssueList({ workspace, sessions, briefs, onShow, onPress, onSour
       setEntries((m) => ({ ...m, [id]: apply(m[id] ?? FRESH) }));
       setLoading((l) => ({ ...l, [id]: false }));
     };
-    const p = listIssues(workspace).then(
+    const p = listIssues(workspace, asked).then(
       (l) =>
         finish((e) =>
           l.problem
@@ -195,7 +195,7 @@ export function IssueList({ workspace, sessions, briefs, onShow, onPress, onSour
             title="Refresh issues"
             aria-busy={busy}
             disabled={busy}
-            onClick={() => void load(ws, at)}
+            onClick={() => void load(ws, at, true)}
           >
             ⟳
           </button>
