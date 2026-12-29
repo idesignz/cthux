@@ -10,10 +10,10 @@ pub mod term_bridge;
 pub mod update;
 pub mod update_plugin;
 
-use cthux_proto::{Agent, Blocked, BriefSettings, BriefWriter, DialogDecision, Event, IssueList, Layout, Pos, Request, Response, SessionInfo, Size, WorkspaceInfo};
+use cthux_proto::{Agent, Blocked, BriefSettings, BriefWriter, DialogDecision, Event, IssueList, IssueSource, Layout, LinearStatus, Pos, Request, Response, Secret, SessionInfo, Size, WorkspaceInfo};
 use path_complete::PathCompletion;
 use ghostty_config::TermStyle;
-use rlyeh_client::{ApiError, IssueSession, OrchestratorText, RlyehClient};
+use rlyeh_client::{ApiError, IssueSession, LinearTeams, OrchestratorText, RlyehClient};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -229,6 +229,31 @@ async fn set_brief_writer(state: State<'_, AppState>, writer: BriefWriter) -> Re
 #[tauri::command]
 async fn get_brief_settings(state: State<'_, AppState>) -> Result<BriefSettings, CreateError> {
     state.client.brief_settings().await
+}
+
+#[tauri::command]
+async fn connect_linear(state: State<'_, AppState>, key: Secret) -> Result<LinearStatus, CreateError> {
+    state.client.linear(&Request::ConnectLinear { key }).await
+}
+
+#[tauri::command]
+async fn get_linear(state: State<'_, AppState>) -> Result<LinearStatus, CreateError> {
+    state.client.linear(&Request::GetLinear).await
+}
+
+#[tauri::command]
+async fn disconnect_linear(state: State<'_, AppState>) -> Result<(), CreateError> {
+    state.client.disconnect_linear().await
+}
+
+#[tauri::command]
+async fn list_linear_teams(state: State<'_, AppState>) -> Result<LinearTeams, CreateError> {
+    state.client.linear_teams().await
+}
+
+#[tauri::command]
+async fn set_issue_source(state: State<'_, AppState>, workspace: String, source: IssueSource) -> Result<(), CreateError> {
+    state.client.set_issue_source(&workspace, source).await
 }
 
 /// Folder completions for what the user typed; relative paths start at `base`.
@@ -530,6 +555,11 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>, client: Arc<RlyehClient>, 
             refresh_brief,
             set_brief_writer,
             get_brief_settings,
+            connect_linear,
+            get_linear,
+            disconnect_linear,
+            list_linear_teams,
+            set_issue_source,
             complete_path,
             subscribe,
             input_seen,

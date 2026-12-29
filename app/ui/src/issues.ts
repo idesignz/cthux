@@ -1,6 +1,11 @@
 import type { Briefs } from "./briefs";
 import { hhmm } from "./messages";
-import type { IssueInfo, IssueProblem, SessionInfo } from "./protocol";
+import type { IssueInfo, IssueProblem, IssueSource, SessionInfo, WorkspaceInfo } from "./protocol";
+
+const GITHUB: IssueSource = { tracker: "github" };
+export const sourceOf = (w: WorkspaceInfo): IssueSource => w.issues ?? GITHUB;
+/** Tells two sources apart. */
+export const sourceId = (s: IssueSource) => (s.tracker === "linear" ? `linear.${s.team.id}` : "github");
 
 /** One line of the issue list. */
 export type IssueRow = {
@@ -13,7 +18,8 @@ export type IssueRow = {
   sessions: SessionInfo[];
 };
 
-const numberOf = (key: string) => key.replace(/^#/, "");
+/** Of `#12` and of `SHOP-12`. */
+const numberOf = (key: string) => key.replace(/^.*[#-]/, "");
 
 /**
  * The rows of the list, which `issues` has newest first: a parent takes the
@@ -21,7 +27,7 @@ const numberOf = (key: string) => key.replace(/^#/, "");
  * sub-issues follow it in list order. A sub-issue whose parent isn't listed
  * stands alone. Parents are folded unless in `open`. A search shows matching
  * sub-issues under their parent, unfolded, and only them; a parent that matches
- * without one keeps its folding.
+ * without one keeps its folding. Yours come first, with their parent.
  */
 export function issueRows(list: IssueInfo[], open: ReadonlySet<string>, search: string, briefs: Briefs, sessions: SessionInfo[]): IssueRow[] {
   const at = new Map(list.map((issue, i) => [issue.key, i]));
@@ -50,10 +56,11 @@ export function issueRows(list: IssueInfo[], open: ReadonlySet<string>, search: 
       slot.set(root, Math.min(slot.get(root) ?? at.get(root)!, i));
     }
   });
-  tops.sort((a, b) => slot.get(a.key)! - slot.get(b.key)!);
+  const yours = (top: IssueInfo) => Number(top.mine || (groups.get(top.key) ?? []).some((i) => i.mine));
+  tops.sort((a, b) => yours(b) - yours(a) || slot.get(a.key)! - slot.get(b.key)!);
 
   const term = search.normalize("NFC").trim().replace(/^#/, "").trim().toLowerCase();
-  const matches = (i: IssueInfo) => numberOf(i.key).startsWith(term) || i.title.normalize("NFC").toLowerCase().includes(term);
+  const matches = (i: IssueInfo) => numberOf(i.key).startsWith(term) || i.key.toLowerCase().startsWith(term) || i.title.normalize("NFC").toLowerCase().includes(term);
   const working = (issue: IssueInfo) =>
     sessions.filter((s) => briefs.get(s.id)?.issue?.key === issue.key);
   const row = (issue: IssueInfo, sub: boolean, folded: boolean | null): IssueRow => ({ issue, sub, folded, sessions: working(issue) });
@@ -81,7 +88,19 @@ export function issueRows(list: IssueInfo[], open: ReadonlySet<string>, search: 
 }
 
 /** The line that says why there is no (new) list; `loadedAt`: when the list that is shown was loaded. */
-export function problemText(p: IssueProblem, loadedAt: number | null): string {
+export function problemText(p: IssueProblem, loadedAt: number | null, source: IssueSource = GITHUB): string {
+  if (source.tracker === "linear") {
+    switch (p) {
+      case "signed_out":
+        return "Connect Linear in Settings to see issues.";
+      case "key_refused":
+        return "Linear doesn't accept the key any more. Enter a new one in Settings.";
+      case "key_denied":
+        return "macOS didn't give cthux the Linear key. Refresh to try again.";
+      case "team_gone":
+        return "Linear doesn't show this team to you. Choose another one.";
+    }
+  }
   switch (p) {
     case "no_project":
       return "No GitHub repository in this folder.";
@@ -89,7 +108,7 @@ export function problemText(p: IssueProblem, loadedAt: number | null): string {
       return "Install the GitHub CLI (gh) to see issues and pull requests.";
     case "signed_out":
       return "Run gh auth login in a terminal, then refresh.";
-    case "failed":
+    default:
       return loadedAt === null ? "Couldn't load issues." : `Couldn't load issues. Showing the list from ${hhmm(loadedAt)}.`;
   }
 }

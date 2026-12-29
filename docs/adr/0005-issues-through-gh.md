@@ -1,6 +1,6 @@
 # 5. Issues through the user's `gh`, behind a tracker
 
-**Status:** Accepted, 2026-12-23
+**Status:** Accepted, 2026-12-23. For Linear, see [0011](0011-linear-with-a-key-in-the-keychain.md)
 
 ## Context
 

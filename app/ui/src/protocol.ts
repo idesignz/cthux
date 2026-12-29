@@ -19,6 +19,31 @@ export interface WorkspaceInfo {
   folder: string;
   /** Arranged: the app computes the positions of its cards. */
   tidy: boolean;
+  /** Absent: GitHub, by the folder's repository. */
+  issues?: IssueSource;
+}
+
+export interface LinearTeam {
+  id: string;
+  /** What the keys of its issues begin with, like `SHOP`. */
+  key: string;
+  name: string;
+}
+
+/** Where a workspace's issues come from. */
+export type IssueSource = { tracker: "github" } | { tracker: "linear"; team: LinearTeam };
+
+/** Whether cthux can read from Linear. */
+export type LinearStatus =
+  | { state: "not_connected" }
+  | { state: "connected"; name: string; organisation: string }
+  | { state: "key_refused" }
+  | { state: "key_denied" }
+  | { state: "failed" };
+
+export interface LinearTeams {
+  teams: LinearTeam[];
+  problem?: IssueProblem | null;
 }
 
 /** Fills `tidy` for an rlyehd that doesn't know it yet. */
@@ -263,7 +288,7 @@ export interface SubIssues {
 
 /** An issue as a session links to it. */
 export interface IssueRef {
-  /** Its number with a `#`, like `#799`. */
+  /** `#799` on GitHub, `SHOP-754` in Linear. */
   key: string;
   title: string;
   url: string;
@@ -281,10 +306,12 @@ export interface IssueInfo {
   subs?: SubIssues | null;
   /** RFC 3339, UTC. */
   updated_at: string;
+  /** Assigned to you. Only Linear says so. */
+  mine?: boolean;
 }
 
 /** Why a workspace has no issue list. */
-export type IssueProblem = "no_project" | "no_tool" | "signed_out" | "failed";
+export type IssueProblem = "no_project" | "no_tool" | "signed_out" | "failed" | "key_refused" | "key_denied" | "team_gone";
 
 /** A workspace's open issues, newest change first. */
 export interface IssueList {

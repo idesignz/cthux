@@ -1,6 +1,6 @@
 # Working on issues
 
-In this chapter you give the GitHub issues of a project to your sessions, and follow what becomes of them. <!-- no claim -->
+In this chapter you give the issues of a project to your sessions, and follow what becomes of them. The issues come from GitHub, or from [a team in Linear](#use-linear-instead-of-github). <!-- no claim -->
 
 ## See the project's issues
 
@@ -18,6 +18,49 @@ cthux reads the issues with `gh`, GitHub's own program for the terminal. If it c
 - **Install the GitHub CLI (gh) to see issues and pull requests.** `gh` is missing on your Mac. Once it is installed, click ⟳: cthux then reads both. <!-- claim: issues.no-gh -->
 - **Run gh auth login in a terminal, then refresh.** `gh` doesn't know your GitHub account yet. <!-- claim: issues.signed-out -->
 - **No GitHub repository in this folder.** The workspace's folder doesn't belong to a project on GitHub. <!-- claim: issues.no-repository -->
+
+## Use Linear instead of GitHub
+
+If your team plans its work in Linear, a workspace can show the issues of a Linear team instead. You connect cthux to Linear once, and then choose a team for each workspace. <!-- no claim -->
+
+### Connect Linear
+
+1. In Linear, open **Settings**, then **Security & access** under your account, and create an API key. The permission **Read** is enough. If you can't create one, ask an admin of your organisation: they can turn this off for members. <!-- untested: only Linear has this page; try it before a release -->
+2. In cthux, press ⌘, to open the settings, and paste the key into the field **API key** beside **Linear**. <!-- claim: linear.field -->
+3. Click **Connect**. cthux asks Linear whether the key works, and then shows your name and your organisation. <!-- claim: linear.connect -->
+
+![The part Linear of the settings: Connected as Robin Example, Example](images/linear-settings.png)
+
+cthux keeps the key in your Mac's keychain and only reads with it. It never changes anything in Linear; your sessions do that, if you tell them to. <!-- untested: only the real Mac has the keychain, and only Linear sees what is sent; try it before a release -->
+
+### Choose the team
+
+1. Select the workspace. The button beside **Issues** says **GitHub**. Click it. <!-- claim: linear.choose --> If the folder has no GitHub repository, you can also click **Use Linear…** below. <!-- claim: linear.use -->
+2. Choose **Linear**, and then the team. <!-- claim: linear.choose-team -->
+3. Click **Save**. The list now shows the team's open issues, and the button says **Linear** and the short name of the team. <!-- claim: linear.list -->
+
+![The dialog Issues of Website with Linear and the team WEB · Website chosen](images/linear-source.png)
+
+cthux remembers the team of each workspace. To go back to GitHub, or to another team, click the button again. Sessions that have an issue then lose the link to it, but keep running. <!-- claim: linear.kept, linear.change -->
+
+### What is different
+
+![The section Issues with the issues of the Linear team WEB; the first one has a dot, as it is yours](images/linear-list.png)
+
+- Issues that are assigned to you come first and have a dot. <!-- claim: linear.mine -->
+- When you drop an issue on a session, cthux types `work on linear issue WEB-12`. <!-- claim: linear.drop -->
+- A session that you start by dropping an issue onto the canvas is named for the issue, such as `web-12`. <!-- claim: linear.drop-canvas -->
+- cthux notices `work on WEB-12`, and a folder that is named for the issue, such as `web-12-footer`. <!-- claim: linear.phrase, linear.folder --> If you only mention an issue, write it in capitals: `web-12` could also be the session. <!-- claim: linear.mention, linear.small -->
+- Pull requests are still followed on GitHub. cthux doesn't know merge requests on GitLab. <!-- claim: linear.pulls -->
+
+Everything else in this chapter works the same. If Claude writes your [briefs](#who-writes-it), the texts of the issues go to Anthropic. <!-- no claim -->
+
+### If the list stays empty
+
+- **Connect Linear in Settings to see issues.** There is no key. Click **Open settings** below. <!-- claim: linear.no-key -->
+- **Linear doesn't accept the key any more. Enter a new one in Settings.** The key was deleted in Linear, or has expired. <!-- claim: linear.refused -->
+- **Linear doesn't show this team to you. Choose another one.** The key is from another organisation or only for other teams, or the team is gone. <!-- claim: linear.team-gone -->
+- **macOS didn't give cthux the Linear key. Refresh to try again.** Your Mac asked whether cthux may use the key, and nobody allowed it. Click ⟳ and allow it. <!-- claim: linear.denied -->
 
 ## Start on an issue
 

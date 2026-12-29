@@ -667,6 +667,60 @@ button.ws-fold:hover {
   gap: 8px;
 }
 
+/* Says where the issues come from, and changes it. */
+.issues-source,
+.issues-way {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.issues-source {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.issues-source:hover,
+.issues-way:hover {
+  color: var(--accent);
+}
+
+.issues-way {
+  align-self: flex-start;
+  margin: 0 8px 8px;
+  padding: 3px 10px;
+}
+
+.issue-source .issues-way {
+  margin: 0 0 14px;
+}
+
+.issue-source .choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.issue-source .choice input {
+  accent-color: var(--accent);
+}
+
+.issue-mine {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--accent);
+}
+
 .issues-count {
   margin-left: auto;
   font-size: 11px;
@@ -1775,7 +1829,24 @@ button.restart-line[aria-disabled="true"] {
   padding: 3px 6px;
 }
 
-.settings :is(select, button, a):focus-visible {
+.linear-key {
+  display: flex;
+  gap: 6px;
+}
+
+.linear-key input {
+  width: 170px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 8px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.settings :is(select, input, button, a):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }

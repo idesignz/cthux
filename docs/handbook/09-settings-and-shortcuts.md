@@ -6,7 +6,7 @@ In this chapter you change how cthux works, and find all its keyboard shortcuts 
 
 Click **Settings** at the bottom of the left menu, or press ⌘, (comma). <!-- claim: settings.open -->
 
-![The dialog Settings with Children per row and Terminals per row at 3, Terminal at xterm.js, Briefs at Apple and Version 0.1.0 with the button Check for updates and the line cthux is up to date.](images/settings.png)
+![The dialog Settings with Children per row and Terminals per row at 3, Terminal at xterm.js, Briefs at Apple, Linear without a key, and Version 0.1.0 with the button Check for updates and the line cthux is up to date.](images/settings.png)
 
 What you change applies at once, and cthux remembers it. <!-- claim: settings.at-once, settings.kept -->
 
@@ -18,6 +18,7 @@ Press Esc or click **Close** to leave. <!-- claim: settings.close --> If you wer
 - **Terminals per row**: how many terminals stand side by side in the grid at most, from 1 to 6. At first it is 3. <!-- claim: settings.grid-per-row, settings.grid-per-row-default -->
 - **Terminal**: the program part that draws your terminals, **ghostty** or **xterm.js**. At first it is xterm.js. Changing it reloads the window, and your sessions keep running. <!-- claim: settings.engine, settings.engine-default -->
 - **Briefs**: who writes the briefs, **Apple** or **Claude**. <!-- claim: settings.writer --> The dialog says where each one works and what it costs. <!-- claim: settings.writer-cost --> If this Mac can't use Apple's, you can't choose it, and the dialog says why. <!-- claim: settings.writer-problem -->
+- **Linear**: connects cthux to Linear, so that a workspace can show the issues of a Linear team. [How to set it up](06-issues.md#use-linear-instead-of-github). <!-- claim: settings.linear --> Click **Disconnect** to remove the key. <!-- claim: settings.linear-disconnect -->
 - **Version**: the version of cthux that you have. Click **Check for updates** to look for a newer one. <!-- claim: settings.version, settings.check --> A small wheel turns in the button while cthux looks. <!-- claim: settings.checking --> The line below then says what it found: **cthux is up to date.**, or for example **0.2.0 is available.**, or **Couldn't check:** and the reason. <!-- claim: settings.check-answer --> When there is a new version, the button is **Update…** and opens [the question](08-restarts.md#update-cthux). <!-- claim: settings.update -->
 
 The font and the colours of the terminals aren't in this dialog. cthux takes them from Ghostty's settings file, `~/.config/ghostty/config`, when its window opens. <!-- claim: settings.terminal-look -->

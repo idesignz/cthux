@@ -47,6 +47,7 @@ vi.mock("./bridge", () => ({
   openLink: vi.fn(),
   notify: vi.fn(async () => {}),
   listIssues: vi.fn(async (workspace: string) => ({ workspace, issues: [] })),
+  getLinear: vi.fn(async () => ({ state: "not_connected" })),
   getBriefSettings: vi.fn(async () => ({ writer: "apple", apple_problem: null })),
   setBriefWriter: vi.fn(async () => {}),
   acceptSuggestion: vi.fn(async () => {}),
@@ -240,7 +241,7 @@ describe("Settings", () => {
   });
 
   const show = (settings: BriefSettings | null = { writer: "apple", apple_problem: null }) => {
-    const p = { perRow: 3, onPerRow: vi.fn(), gridPerRow: 3, onGridPerRow: vi.fn(), engine: "xterm" as const, onEngine: vi.fn(), settings, onWriter: vi.fn<(w: BriefWriter) => void>(), update: null, onCheck: vi.fn(), onUpdate: vi.fn(), onClose: vi.fn() };
+    const p = { perRow: 3, onPerRow: vi.fn(), gridPerRow: 3, onGridPerRow: vi.fn(), engine: "xterm" as const, onEngine: vi.fn(), settings, onWriter: vi.fn<(w: BriefWriter) => void>(), onLinear: vi.fn(), update: null, onCheck: vi.fn(), onUpdate: vi.fn(), onClose: vi.fn() };
     const r = render(<SettingsDialog {...p} />);
     return { ...p, again: (settings: BriefSettings | null) => r.rerender(<SettingsDialog {...p} settings={settings} />) };
   };

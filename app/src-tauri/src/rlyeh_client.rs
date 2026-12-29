@@ -9,8 +9,8 @@
 //! keep running in their holders, and the new rlyehd finds them again.
 
 use cthux_proto::{
-    file_build_id, Agent, Blocked, BriefInfo, BriefSettings, BriefWriter, DialogDecision, ErrorCode, Event, IssueList, Layout, Pos, Request,
-    Response, SessionDialogs, SessionInfo, WorkspaceInfo,
+    file_build_id, Agent, Blocked, BriefInfo, BriefSettings, BriefWriter, DialogDecision, ErrorCode, Event, IssueList, IssueProblem, IssueSource, Layout,
+    LinearStatus, LinearTeam, Pos, Request, Response, SessionDialogs, SessionInfo, WorkspaceInfo,
 };
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -24,6 +24,13 @@ use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::sync::Mutex;
+
+/// The teams that the user's Linear key shows, or why there are none.
+#[derive(Debug, Serialize)]
+pub struct LinearTeams {
+    pub teams: Vec<LinearTeam>,
+    pub problem: Option<IssueProblem>,
+}
 
 /// How long a freshly started rlyehd has to open its socket.
 const START_TIMEOUT: Duration = Duration::from_secs(3);
@@ -370,6 +377,29 @@ impl RlyehClient {
             Response::BriefSettings { settings } => Ok(settings),
             other => Err(ApiError::local(format!("unexpected response to get_brief_settings: {other:?}"))),
         }
+    }
+
+    /// For the requests that are answered with whether Linear can be read.
+    pub async fn linear(&self, req: &Request) -> Result<LinearStatus, ApiError> {
+        match self.call(req).await? {
+            Response::Linear { status } => Ok(status),
+            other => Err(ApiError::local(format!("unexpected response to {req:?}: {other:?}"))),
+        }
+    }
+
+    pub async fn disconnect_linear(&self) -> Result<(), ApiError> {
+        self.ok(&Request::DisconnectLinear).await
+    }
+
+    pub async fn linear_teams(&self) -> Result<LinearTeams, ApiError> {
+        match self.call(&Request::ListLinearTeams).await? {
+            Response::LinearTeams { teams, problem } => Ok(LinearTeams { teams, problem }),
+            other => Err(ApiError::local(format!("unexpected response to list_linear_teams: {other:?}"))),
+        }
+    }
+
+    pub async fn set_issue_source(&self, workspace: &str, source: IssueSource) -> Result<(), ApiError> {
+        self.ok(&Request::SetIssueSource { workspace: workspace.into(), source }).await
     }
 
     /// `None`: done; else what is in the way.

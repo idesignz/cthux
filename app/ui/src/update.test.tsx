@@ -27,6 +27,7 @@ vi.mock("./bridge", () => ({
   setUnsent: vi.fn(async () => {}),
   listIssues: vi.fn(async (workspace: string) => ({ workspace, issues: [] })),
   repoAddress: vi.fn(async () => null),
+  getLinear: vi.fn(async () => ({ state: "not_connected" })),
   getBriefSettings: vi.fn(async () => ({ writer: "apple", apple_problem: null })),
   watchUpdate: vi.fn(async (on: (s: unknown) => void) => {
     fake.send = on;

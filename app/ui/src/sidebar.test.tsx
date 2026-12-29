@@ -49,6 +49,7 @@ vi.mock("./bridge", () => ({
   openLink: vi.fn(),
   notify: vi.fn(async () => {}),
   listIssues: vi.fn(async (workspace: string) => ({ workspace, issues: [] })),
+  getLinear: vi.fn(async () => ({ state: "not_connected" })),
   getBriefSettings: vi.fn(async () => ({ writer: "apple", apple_problem: null })),
   setBriefWriter: vi.fn(async () => {}),
   acceptSuggestion: vi.fn(async () => {}),
@@ -126,6 +127,8 @@ const props = (over: Over = {}) => {
   onShowSession: vi.fn<(id: string) => void>(),
   onIssuePress: vi.fn<(e: PointerEvent, issue: IssueInfo) => void>(),
   onSettings: vi.fn(),
+  onIssueSource: vi.fn<(workspace: string) => void>(),
+  linearAt: 0,
   newVersion: null,
   onUpdate: vi.fn(),
   onHide: vi.fn(),
@@ -282,6 +285,81 @@ describe("the issue list", () => {
     again({ selected: "a" });
     expect(screen.getByText("Alpha thing")).toBeTruthy();
     expect(screen.queryByText("Beta thing")).toBeNull();
+  });
+
+  describe("from Linear", () => {
+    const linear: WorkspaceInfo = { ...WS_A, issues: { tracker: "linear", team: { id: "t1", key: "SHOP", name: "Webshop" } } };
+    const cart: IssueInfo = { key: "SHOP-754", title: "Cart", url: "u", updated_at: "", mine: true };
+
+    it("says_where_the_issues_come_from", async () => {
+      const { p, again } = await show();
+      fireEvent.click(screen.getByRole("button", { name: "Issues from GitHub" }));
+      expect(p.onIssueSource).toHaveBeenCalledWith("a");
+      again({ workspaces: [linear, WS_B] });
+      expect(screen.getByRole("button", { name: "Issues from Linear SHOP" }).textContent).toBe("Linear SHOP");
+      await flush();
+    });
+
+    it("shows_the_key_as_it_is_and_marks_yours", async () => {
+      list.mockImplementation(async (w) => answer(w, [cart, { ...cart, key: "SHOP-1", title: "Other", mine: false }]));
+      await show({ workspaces: [linear] });
+      const row = screen.getByText("Cart").closest("li")!;
+      expect(row.querySelector(".issue-num")!.textContent).toBe("SHOP-754");
+      expect(within(row).getByRole("img", { name: "Assigned to you" })).toBeTruthy();
+      expect(screen.getAllByRole("img", { name: "Assigned to you" })).toHaveLength(1);
+    });
+
+    it("a_problem_has_a_way_out", async () => {
+      list.mockImplementation(async (w) => answer(w, [], { problem: "no_project" }));
+      const { p, again } = await show();
+      fireEvent.click(screen.getByRole("button", { name: "Use Linear…" }));
+      expect(p.onIssueSource).toHaveBeenCalledTimes(1);
+      for (const [problem, button] of [["signed_out", "Open settings"], ["key_refused", "Open settings"], ["team_gone", "Choose a team…"]] as const) {
+        list.mockImplementation(async (w) => answer(w, [], { problem }));
+        again({ workspaces: [linear], linearAt: Math.random() });
+        await flush();
+        fireEvent.click(screen.getByRole("button", { name: button }));
+      }
+      expect(p.onSettings).toHaveBeenCalledTimes(2);
+      expect(p.onIssueSource).toHaveBeenCalledTimes(2);
+    });
+
+    it("a_refused_key_keeps_the_last_list", async () => {
+      list.mockImplementationOnce(async (w) => answer(w, [cart]));
+      await show({ workspaces: [linear] });
+      list.mockImplementationOnce(async (w) => answer(w, [], { problem: "key_refused" }));
+      fireEvent.click(screen.getByRole("button", { name: "Refresh issues" }));
+      await flush();
+      expect(screen.getByText("Cart")).toBeTruthy();
+      expect(screen.getByText("Linear doesn't accept the key any more. Enter a new one in Settings.")).toBeTruthy();
+    });
+
+    it("a_late_answer_of_the_old_source_isnt_shown", async () => {
+      let done = (_l: IssueList) => {};
+      list.mockImplementationOnce(() => new Promise((r) => (done = r)));
+      const { again } = await show();
+      list.mockImplementationOnce(async (w) => answer(w, [cart]));
+      again({ workspaces: [linear] });
+      await flush();
+      expect(screen.getByText("Cart")).toBeTruthy();
+      await act(async () => done(answer("a", [iss(1)])));
+      expect(screen.queryByText("Issue 1")).toBeNull();
+      expect(screen.getByText("Cart")).toBeTruthy();
+    });
+
+    it("loads_again_once_the_key_has_changed", async () => {
+      const { again } = await show({ workspaces: [linear] });
+      expect(list).toHaveBeenCalledTimes(1);
+      again({ workspaces: [linear], linearAt: 1 });
+      await flush();
+      expect(list).toHaveBeenCalledTimes(2);
+      // GitHub has nothing to do with it.
+      again({ workspaces: [WS_A], linearAt: 1 });
+      await flush();
+      again({ workspaces: [WS_A], linearAt: 2 });
+      await flush();
+      expect(list).toHaveBeenCalledTimes(3);
+    });
   });
 
   it("in_session_opens_its_brief", async () => {

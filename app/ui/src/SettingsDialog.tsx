@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { Engine } from "./engine";
+import { LinearSetting } from "./LinearSetting";
 import { MAX_GRID_PER_ROW, MAX_PER_ROW } from "./perRow";
 import type { BriefSettings, BriefWriter, UpdateState } from "./protocol";
 
@@ -10,7 +11,7 @@ const WRITER_HINTS: Record<BriefWriter, string> = {
 };
 /** A check that was asked for shows at least this long: most are over before anybody sees them. */
 const CHECK_SHOWN_MS = 700;
-const CONTROLS = "select, button:not(:disabled), a";
+const CONTROLS = "select, input, button:not(:disabled), a";
 
 interface Props {
   /** Infinity: all. */
@@ -24,6 +25,8 @@ interface Props {
   /** Null until rlyehd has answered. */
   settings: BriefSettings | null;
   onWriter: (w: BriefWriter) => void;
+  /** The Linear key has changed. */
+  onLinear: () => void;
   /** Null until the app has said. */
   update: UpdateState | null;
   onCheck: () => void;
@@ -73,7 +76,7 @@ function Version({ update, onCheck, onUpdate }: { update: UpdateState; onCheck: 
 }
 
 /** What can be set, each change at once. */
-export function SettingsDialog({ perRow, onPerRow, gridPerRow, onGridPerRow, engine, onEngine, settings, onWriter, update, onCheck, onUpdate, onClose }: Props) {
+export function SettingsDialog({ perRow, onPerRow, gridPerRow, onGridPerRow, engine, onEngine, settings, onWriter, onLinear, update, onCheck, onUpdate, onClose }: Props) {
   const titleId = useId();
   const perRowId = useId();
   const gridPerRowId = useId();
@@ -104,7 +107,7 @@ export function SettingsDialog({ perRow, onPerRow, gridPerRow, onGridPerRow, eng
       className="overlay"
       onMouseDown={(e) => {
         // The focus stays on a control, so the keys go on working. The list opens by its press.
-        if (!(e.target instanceof HTMLSelectElement)) e.preventDefault();
+        if (!(e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement)) e.preventDefault();
         if (e.target === e.currentTarget) onClose();
       }}
       onKeyDown={onKeyDown}
@@ -183,6 +186,8 @@ export function SettingsDialog({ perRow, onPerRow, gridPerRow, onGridPerRow, eng
             <b>Claude:</b> {WRITER_HINTS.claude}
           </p>
         </div>
+
+        <LinearSetting onChanged={onLinear} />
 
         {update && <Version update={update} onCheck={onCheck} onUpdate={onUpdate} />}
 

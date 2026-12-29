@@ -2,13 +2,13 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import { listIssues } from "./bridge";
 import type { Briefs } from "./briefs";
 import { ISSUES_FOLD, loadFold, saveFold } from "./folds";
-import { issueRows, problemText, type IssueRow } from "./issues";
+import { issueRows, problemText, sourceId, sourceOf, type IssueRow } from "./issues";
 import { OrchestratorMark } from "./OrchestratorBadge";
 import { SectionFold } from "./SectionFold";
 import { DEFAULT_WORKSPACE_ID, type IssueInfo, type IssueProblem, type SessionInfo, type WorkspaceInfo } from "./protocol";
 
-/** localStorage: the folded-open parents of a workspace, as a JSON list of issue keys. */
-const openKey = (ws: string) => `cthux.issues.open.${ws}`;
+/** localStorage: the folded-open parents of a place (`placeOf`), as a JSON list of issue keys. */
+const openKey = (at: string) => `cthux.issues.open.${at}`;
 const RELOAD_MS = 120_000;
 
 function loadOpen(ws: string): string[] {
@@ -20,7 +20,10 @@ function loadOpen(ws: string): string[] {
   }
 }
 
-/** What a workspace's last answers left: the list, and why the latest one wasn't good. */
+/** What the lists are kept by: a workspace and its source, so that an answer of its last source shows nowhere. */
+const placeOf = (w: WorkspaceInfo) => (sourceOf(w).tracker === "github" ? w.id : `${w.id}.${sourceId(sourceOf(w))}`);
+
+/** What a place's last answers left: the list, and why the latest one wasn't good. */
 type Entry = { issues: IssueInfo[]; more: boolean; loadedAt: number | null; problem: IssueProblem | null; answered: boolean };
 const FRESH: Entry = { issues: [], more: false, loadedAt: null, problem: null, answered: false };
 
@@ -32,11 +35,18 @@ type Props = {
   onShow: (sessionId: string) => void;
   /** A press on a row (not on its buttons), which may become a drag of its issue. */
   onPress: (e: PointerEvent, issue: IssueInfo) => void;
+  /** Choose where the workspace's issues come from. */
+  onSource: (workspace: string) => void;
+  onSettings: () => void;
+  /** Changes when the Linear key has. */
+  linearAt: number;
 };
 
 /** The selected workspace's open issues: search, fold, reload, and who works on what. */
-export function IssueList({ workspace, sessions, briefs, onShow, onPress }: Props) {
+export function IssueList({ workspace, sessions, briefs, onShow, onPress, onSource, onSettings, linearAt }: Props) {
   const ws = workspace.id;
+  const source = sourceOf(workspace);
+  const at = placeOf(workspace);
   const [entries, setEntries] = useState<Record<string, Entry>>({});
   const [loading, setLoading] = useState<Record<string, boolean>>({});
   const [opens, setOpens] = useState<Record<string, string[]>>({});
@@ -46,7 +56,7 @@ export function IssueList({ workspace, sessions, briefs, onShow, onPress }: Prop
     saveFold(ISSUES_FOLD, !folded);
     setFolded(!folded);
   };
-  /** The running request of each workspace, and when the last one began. */
+  /** The running request of each place, and when the last one began. */
   const inflight = useRef(new Map<string, Promise<void>>());
   const startedAt = useRef(new Map<string, number>());
   const alive = useRef(true);
@@ -55,7 +65,7 @@ export function IssueList({ workspace, sessions, briefs, onShow, onPress }: Prop
     return () => void (alive.current = false);
   }, []);
 
-  const load = useCallback((id: string): Promise<void> => {
+  const load = useCallback((workspace: string, id: string): Promise<void> => {
     const running = inflight.current.get(id);
     if (running) return running;
     startedAt.current.set(id, Date.now());
@@ -66,7 +76,7 @@ export function IssueList({ workspace, sessions, briefs, onShow, onPress }: Prop
       setEntries((m) => ({ ...m, [id]: apply(m[id] ?? FRESH) }));
       setLoading((l) => ({ ...l, [id]: false }));
     };
-    const p = listIssues(id).then(
+    const p = listIssues(workspace).then(
       (l) =>
         finish((e) =>
           l.problem
@@ -82,45 +92,54 @@ export function IssueList({ workspace, sessions, briefs, onShow, onPress }: Prop
     return p;
   }, []);
 
-  useEffect(() => setSearch(""), [ws]);
+  useEffect(() => setSearch(""), [at]);
   // On selecting a workspace, and every two minutes while the window is
   // visible. Folded, not at all; unfolded again, only what is that old.
   const loadedFor = useRef<string | null>(null);
   useEffect(() => {
     if (folded) return;
-    const old = () => Date.now() - (startedAt.current.get(ws) ?? 0) > RELOAD_MS;
-    if (loadedFor.current !== ws || old()) void load(ws);
-    loadedFor.current = ws;
+    const old = () => Date.now() - (startedAt.current.get(at) ?? 0) > RELOAD_MS;
+    if (loadedFor.current !== at || old()) void load(ws, at);
+    loadedFor.current = at;
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void load(ws);
+      if (document.visibilityState === "visible") void load(ws, at);
     }, RELOAD_MS);
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
-      if (old()) void load(ws);
+      if (old()) void load(ws, at);
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [ws, load, folded]);
+  }, [ws, at, load, folded]);
+  const keyAt = useRef(linearAt);
+  useEffect(() => {
+    if (keyAt.current === linearAt) return;
+    keyAt.current = linearAt;
+    // What was read with the last key is out of date in every workspace.
+    startedAt.current.clear();
+    // A request under way may still have the last key.
+    if (source.tracker === "linear" && !folded) void (inflight.current.get(at) ?? Promise.resolve()).then(() => load(ws, at));
+  }, [linearAt, source.tracker, folded, ws, at, load]);
 
-  const entry = entries[ws] ?? FRESH;
-  const busy = loading[ws] === true;
-  const open = useMemo(() => new Set(opens[ws] ?? loadOpen(ws)), [opens, ws]);
+  const entry = entries[at] ?? FRESH;
+  const busy = loading[at] === true;
+  const open = useMemo(() => new Set(opens[at] ?? loadOpen(at)), [opens, at]);
   const here = useMemo(() => sessions.filter((s) => (s.workspace ?? DEFAULT_WORKSPACE_ID) === ws), [sessions, ws]);
   const rows = useMemo(() => issueRows(entry.issues, open, search, briefs, here), [entry.issues, open, search, briefs, here]);
 
   // Stable, so a row renders again only when its own data changes.
-  const latest = useRef({ open, ws, onShow, onPress });
-  latest.current = { open, ws, onShow, onPress };
+  const latest = useRef({ open, at, onShow, onPress });
+  latest.current = { open, at, onShow, onPress };
   const toggle = useCallback((key: string) => {
-    const { open, ws } = latest.current;
+    const { open, at } = latest.current;
     const next = new Set(open);
     if (!next.delete(key)) next.add(key);
     const ids = [...next];
-    localStorage.setItem(openKey(ws), JSON.stringify(ids));
-    setOpens((m) => ({ ...m, [ws]: ids }));
+    localStorage.setItem(openKey(at), JSON.stringify(ids));
+    setOpens((m) => ({ ...m, [at]: ids }));
   }, []);
   const show = useCallback((id: string) => latest.current.onShow(id), []);
   const press = useCallback((e: PointerEvent, issue: IssueInfo) => latest.current.onPress(e, issue), []);
@@ -131,6 +150,16 @@ export function IssueList({ workspace, sessions, briefs, onShow, onPress }: Prop
     }
   };
 
+  const from = source.tracker === "linear" ? `Linear ${source.team.key}` : "GitHub";
+  /** What helps against the problem, if a button can. */
+  const wayOut = (): [label: string, go: () => void] | null => {
+    if (entry.problem === "no_project") return ["Use Linear…", () => onSource(ws)];
+    if (source.tracker === "github") return null;
+    if (entry.problem === "team_gone") return ["Choose a team…", () => onSource(ws)];
+    return entry.problem === "signed_out" || entry.problem === "key_refused" ? ["Open settings", onSettings] : null;
+  };
+  const way = wayOut();
+
   return (
     <section
       className={folded ? "issues folded" : "issues"}
@@ -140,6 +169,18 @@ export function IssueList({ workspace, sessions, briefs, onShow, onPress }: Prop
     >
       <div className="issues-head">
         <SectionFold label="Issues" folded={folded} onToggle={fold} />
+        {!folded && (
+          <button
+            type="button"
+            className="issues-source"
+            aria-label={`Issues from ${from}`}
+            title="Where these issues come from"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onSource(ws)}
+          >
+            {from}
+          </button>
+        )}
         {!folded && entry.answered && (entry.problem === null || entry.issues.length > 0) && (
           <span className="issues-count">
             {entry.issues.length}
@@ -154,7 +195,7 @@ export function IssueList({ workspace, sessions, briefs, onShow, onPress }: Prop
             title="Refresh issues"
             aria-busy={busy}
             disabled={busy}
-            onClick={() => void load(ws)}
+            onClick={() => void load(ws, at)}
           >
             ⟳
           </button>
@@ -171,7 +212,12 @@ export function IssueList({ workspace, sessions, briefs, onShow, onPress }: Prop
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={onSearchKey}
           />
-          {entry.problem && <p className="hint issues-problem">{problemText(entry.problem, entry.loadedAt)}</p>}
+          {entry.problem && <p className="hint issues-problem">{problemText(entry.problem, entry.loadedAt, source)}</p>}
+          {way && (
+            <button type="button" className="issues-way" onMouseDown={(e) => e.preventDefault()} onClick={way[1]}>
+              {way[0]}
+            </button>
+          )}
           <ul className="issues-rows">
             {rows.map((r) => (
               <Row key={r.issue.key} row={r} onToggle={toggle} onShow={show} onPress={press} />
@@ -207,7 +253,6 @@ const who = (r: IssueRow) => r.sessions.map((s) => `${s.id}\0${s.name}\0${s.orch
 const Row = memo(
   function Row({ row: r, onToggle, onShow, onPress }: RowProps) {
     const { issue } = r;
-    const number = issue.key.startsWith("#") ? issue.key : `#${issue.key}`;
     return (
       <li
         className={`issue-row${r.sub ? " sub" : ""}`}
@@ -224,13 +269,16 @@ const Row = memo(
           (r.folded === null ? (
             <span className="issue-fold" />
           ) : (
-            <button type="button" className="issue-fold" aria-expanded={!r.folded} aria-label={`Sub-issues of ${number}`} onClick={() => onToggle(issue.key)}>
+            <button type="button" className="issue-fold" aria-expanded={!r.folded} aria-label={`Sub-issues of ${issue.key}`} onClick={() => onToggle(issue.key)}>
               <span className="chevron" />
             </button>
           ))}
-        <span className="issue-num">{number}</span>
+        <span className="issue-num">{issue.key}</span>
         <span className="issue-body">
-          <span className="issue-title">{issue.title}</span>
+          <span className="issue-title">
+            {issue.mine && <span className="issue-mine" role="img" aria-label="Assigned to you" title="Assigned to you" />}
+            {issue.title}
+          </span>
           {r.sessions.length > 0 && (
             <span className="issue-in">
               in{" "}
