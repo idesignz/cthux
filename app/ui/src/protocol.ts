@@ -308,6 +308,8 @@ export interface IssueInfo {
   updated_at: string;
   /** Assigned to you. Only Linear says so. */
   mine?: boolean;
+  /** Where it is in the team's workflow, in the team's words. Only Linear says so. */
+  status?: string | null;
 }
 
 /** Why a workspace has no issue list. */

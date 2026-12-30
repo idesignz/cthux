@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 
 /// As many as GitHub's list has.
 pub(super) const MOST: usize = 500;
-const FIELDS: &str = "identifier title url updatedAt assignee{isMe} parent{identifier} state{type}";
+const FIELDS: &str = "identifier title url updatedAt assignee{isMe} parent{identifier} state{type name}";
 const PAGE: &str = "pageInfo{hasNextPage endCursor}";
 const OPEN: &str = "state:{type:{nin:[\"completed\",\"canceled\",\"duplicate\"]}}";
 
@@ -91,6 +91,7 @@ pub(super) fn info(n: &Value) -> Option<IssueInfo> {
         subs: None,
         updated_at: n["updatedAt"].as_str().unwrap_or_default().to_owned(),
         mine: n.pointer("/assignee/isMe").and_then(Value::as_bool) == Some(true),
+        status: n.pointer("/state/name").and_then(Value::as_str).map(line).filter(|s| !s.is_empty()),
     })
 }
 
@@ -165,6 +166,17 @@ mod tests {
     #[test]
     fn titles_are_one_clean_line() {
         assert_eq!(info(&node(1, 1, json!({}))).unwrap().title, "A title");
+    }
+
+    #[test]
+    fn the_status_has_the_teams_name_for_it() {
+        let status = |state: Value| info(&node(1, 1, json!({ "state": state }))).unwrap().status;
+        assert_eq!(status(json!({ "type": "started", "name": "In\u{1b}[1m Review\n" })).as_deref(), Some("In Review"));
+        assert_eq!(status(json!({ "type": "started", "name": " " })), None);
+        assert_eq!(status(json!({ "type": "started" })), None);
+        for q in [first_query(), next_query()] {
+            assert!(q.contains("state{type name}"), "{q}");
+        }
     }
 
     #[test]

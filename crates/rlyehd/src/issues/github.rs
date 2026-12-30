@@ -348,6 +348,7 @@ fn info(n: &Value) -> Option<IssueInfo> {
         subs: subs(n),
         updated_at: n["updatedAt"].as_str().unwrap_or_default().to_owned(),
         mine: false,
+        status: None,
     })
 }
 
