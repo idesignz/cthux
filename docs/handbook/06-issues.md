@@ -45,9 +45,10 @@ cthux remembers the team of each workspace. To go back to GitHub, or to another 
 
 ### What is different
 
-![The section Issues with the issues of the Linear team WEB; the first one has a dot, as it is yours](images/linear-list.png)
+![The section Issues with the issues of the Linear team WEB; each shows its status below its number, and the first one has a dot, as it is yours](images/linear-list.png)
 
 - Issues that are assigned to you come first and have a dot. <!-- claim: linear.mine -->
+- Below its number, each issue shows its status in Linear, such as **Todo**. If there is no room for all of it, point at it to read the rest. <!-- claim: linear.status -->
 - When you drop an issue on a session, cthux types `work on linear issue WEB-12`. <!-- claim: linear.drop -->
 - A session that you start by dropping an issue onto the canvas is named for the issue, such as `web-12`. <!-- claim: linear.drop-canvas -->
 - cthux notices `work on WEB-12`, and a folder that is named for the issue, such as `web-12-footer`. <!-- claim: linear.phrase, linear.folder --> If you only mention an issue, write it in capitals: `web-12` could also be the session. <!-- claim: linear.mention, linear.small -->

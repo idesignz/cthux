@@ -829,10 +829,25 @@ button.issue-fold:hover {
   color: var(--text);
 }
 
-.issue-num {
+.issue-id {
   flex: none;
+}
+
+.issue-num {
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
+}
+
+/* As wide as the number above it, however long it is. */
+.issue-status {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text-dim);
 }
 
 .issue-body {

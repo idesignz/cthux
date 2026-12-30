@@ -12,6 +12,7 @@ export interface LinearIssue {
   n: number;
   title: string;
   mine?: boolean;
+  status?: string;
   parent?: number;
   /** How many of its sub-issues are done, and how many there are. */
   subs?: [done: number, all: number];
@@ -28,14 +29,14 @@ export class Linear {
     const linear = new Linear(cthux);
     await linear.answer("Viewer", { viewer: { name: "Robin Example", organization: { name: "Example" } } });
     await linear.answer("Teams", { teams: page([WEB, APP]) });
-    const all = issues.map(({ n, title, mine, parent }) => ({
+    const all = issues.map(({ n, title, mine, parent, status = "Todo" }) => ({
       identifier: `WEB-${n}`,
       title,
       url: `https://linear.app/example/issue/WEB-${n}`,
       updatedAt: "2026-01-01T00:00:00.000Z",
       assignee: mine === undefined ? null : { isMe: mine },
       parent: parent === undefined ? null : { identifier: `WEB-${parent}` },
-      state: { type: "unstarted" },
+      state: { type: "unstarted", name: status },
     }));
     await linear.answer("Issues", { teams: { nodes: [{ id: WEB.id }] }, own: page(all.filter((i) => i.assignee?.isMe)), all: page(all) });
     const subs = issues.flatMap(({ n, subs: [done, of] = [0, 0] }) =>

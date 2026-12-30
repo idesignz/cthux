@@ -273,7 +273,14 @@ const Row = memo(
               <span className="chevron" />
             </button>
           ))}
-        <span className="issue-num">{issue.key}</span>
+        <span className="issue-id">
+          <span className="issue-num">{issue.key}</span>
+          {issue.status && (
+            <span className="issue-status" title={issue.status}>
+              {issue.status}
+            </span>
+          )}
+        </span>
         <span className="issue-body">
           <span className="issue-title">
             {issue.mine && <span className="issue-mine" role="img" aria-label="Assigned to you" title="Assigned to you" />}

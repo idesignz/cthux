@@ -309,6 +309,15 @@ describe("the issue list", () => {
       expect(screen.getAllByRole("img", { name: "Assigned to you" })).toHaveLength(1);
     });
 
+    it("shows_the_status_below_the_key", async () => {
+      list.mockImplementation(async (w) => answer(w, [{ ...cart, status: "Ready for QA" }, { ...cart, key: "SHOP-1", title: "Other" }]));
+      await show({ workspaces: [linear] });
+      const status = screen.getByText("Ready for QA");
+      expect(status.title).toBe("Ready for QA");
+      expect(status.previousElementSibling!.textContent).toBe("SHOP-754");
+      expect(screen.getByText("Other").closest("li")!.querySelector(".issue-status")).toBeNull();
+    });
+
     it("a_problem_has_a_way_out", async () => {
       list.mockImplementation(async (w) => answer(w, [], { problem: "no_project" }));
       const { p, again } = await show();

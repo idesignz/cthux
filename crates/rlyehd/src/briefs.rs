@@ -1624,6 +1624,7 @@ mod tests {
             subs: Some(cthux_proto::SubIssues { done, total: 12 }),
             updated_at: String::new(),
             mine: false,
+            status: None,
         };
         let here = ["a".to_string(), "b".into(), "nobody".into()];
         let mut b = linked(1);

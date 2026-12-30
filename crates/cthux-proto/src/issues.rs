@@ -37,6 +37,9 @@ pub struct IssueInfo {
     /// Assigned to the user. Only Linear says so.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub mine: bool,
+    /// Where it is in the team's workflow, in the team's words. Only Linear says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
 }
 
 /// Where a workspace's issues come from.

@@ -499,7 +499,7 @@ test("a notification of the merge [pr.merged-notice]", async ({ cthux, claude })
   await expect.poll(() => cthux.recorded().notices).toEqual([{ title: "fix-footer: PR #21 is merged", body: "Add links to the footer" }]);
 });
 
-const CART: LinearIssue = { n: 12, title: "Links in the footer", mine: true };
+const CART: LinearIssue = { n: 12, title: "Links in the footer", mine: true, status: "Waiting for review" };
 const TEAM: LinearIssue[] = [{ n: 14, title: "Search finds nothing", mine: false }, { n: 11, title: "New website", subs: [1, 3] }, CART];
 const settingsDialog = (cthux: Cthux) => cthux.page.getByRole("dialog", { name: "Settings" });
 const source = (cthux: Cthux) => cthux.page.getByRole("form", { name: "Issues of Website" });
@@ -575,6 +575,20 @@ test("yours come first [linear.mine]", async ({ cthux }) => {
   await expect(linearIssue(cthux, 11)).toContainText("1/3");
   await cthux.page.mouse.move(700, 700);
   await capture(list(cthux), "linear-list");
+});
+
+test("the status is below the number [linear.status]", async ({ cthux }) => {
+  await withLinear(cthux);
+  const status = (n: number) => linearIssue(cthux, n).locator(".issue-status");
+  const cut = (of: Locator) => of.evaluate((e) => e.scrollWidth > e.clientWidth);
+  await expect(status(14)).toHaveText("Todo");
+  expect(await cut(status(14))).toBe(false);
+  const number = (await linearIssue(cthux, 12).locator(".issue-num").boundingBox())!;
+  const below = (await status(12).boundingBox())!;
+  expect(below.y).toBeGreaterThanOrEqual(number.y + number.height - 1);
+  expect(below.width).toBeLessThanOrEqual(number.width + 1);
+  expect(await cut(status(12))).toBe(true);
+  await expect(status(12)).toHaveAttribute("title", "Waiting for review");
 });
 
 test("start on an issue from Linear [linear.drop, linear.drop-canvas]", async ({ cthux }) => {
