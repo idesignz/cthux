@@ -39,8 +39,11 @@ test("a badge says there is a new version [update.badge, update.quiet]", async (
   const settings = cthux.page.getByRole("button", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
   await expect(badge(cthux)).toHaveCount(0);
+  const current = cthux.page.getByRole("button", { name: "Version 0.1.0" });
+  await expect(current).toBeVisible();
   await known(cthux);
   await expect(badge(cthux)).toBeVisible();
+  await expect(current).toHaveCount(0);
   await expect(question(cthux)).toHaveCount(0);
   const menu = (await cthux.page.locator("aside.sidebar").boundingBox())!;
   const beside = (await settings.boundingBox())!;

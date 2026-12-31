@@ -838,6 +838,7 @@ export default function App() {
         hidden={sidebarHidden}
         onHide={() => showSidebar(false)}
         hideRef={hideRef}
+        version={update?.current ?? null}
         newVersion={newVersion}
         onUpdate={askUpdate}
       />

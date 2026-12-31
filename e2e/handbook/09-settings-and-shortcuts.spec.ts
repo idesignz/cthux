@@ -127,6 +127,17 @@ test("the version, and a look for a new one [settings.version, settings.check]",
   await expect(version(cthux).getByRole("status")).toHaveText("0.2.0 is available.");
 });
 
+test("the version in the left menu [settings.version-badge]", async ({ cthux }) => {
+  const badge = cthux.page.locator("aside.sidebar").getByRole("button", { name: "Version 0.1.0" });
+  await expect(badge).toHaveText("0.1.0");
+  const beside = (await button(cthux).boundingBox())!;
+  const at = (await badge.boundingBox())!;
+  expect(at.x).toBeGreaterThanOrEqual(beside.x + beside.width);
+  expect(Math.abs(at.y + at.height / 2 - (beside.y + beside.height / 2))).toBeLessThan(2);
+  await badge.click();
+  await expect(version(cthux)).toContainText("Version 0.1.0");
+});
+
 test("a wheel turns while it looks [settings.checking]", async ({ cthux }) => {
   await openSettings(cthux);
   const wheel = version(cthux).locator(".spinner");
