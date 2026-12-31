@@ -395,7 +395,8 @@ pub enum Request {
     /// answered `Created`, or `Blocked` (`NotOpen`, `AlreadyOn`), and then
     /// there is none. `parent`: a session of the workspace to put it below,
     /// whoever has the parent issue. `anyway`: also if a session that this
-    /// parent decides for has the issue already.
+    /// parent decides for has the issue already. `lead`: the keys of the
+    /// sub-issues that start below it next, which makes it an orchestrator.
     CreateForIssue {
         workspace: String,
         key: String,
@@ -405,6 +406,8 @@ pub enum Request {
         parent: Option<String>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         anyway: bool,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        lead: Vec<String>,
     },
     /// The open sub-issues of an issue: answered with `Response::SubIssues`,
     /// or an error that says why they can't be read. Briefs that it says are

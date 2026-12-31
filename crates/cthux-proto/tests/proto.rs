@@ -432,7 +432,7 @@ fn v7_shapes() {
         (Some(Pos { x: 1, y: 2 }), r##"{"op":"create_for_issue","workspace":"w","key":"#858","position":{"x":1,"y":2}}"##),
         (None, r##"{"op":"create_for_issue","workspace":"w","key":"#858"}"##),
     ] {
-        let r = Request::CreateForIssue { workspace: "w".into(), key: "#858".into(), position, parent: None, anyway: false };
+        let r = Request::CreateForIssue { workspace: "w".into(), key: "#858".into(), position, parent: None, anyway: false, lead: vec![] };
         assert_eq!(serde_json::to_string(&r).unwrap(), json);
         assert_eq!(serde_json::from_str::<Request>(json).unwrap(), r);
     }
@@ -454,7 +454,7 @@ fn v8_shapes() {
 #[test]
 fn v9_shapes() {
     assert!(CONTROL_PROTO_VERSION >= 9);
-    let r = Request::CreateForIssue { workspace: "w".into(), key: "#858".into(), position: None, parent: Some("a".into()), anyway: true };
+    let r = Request::CreateForIssue { workspace: "w".into(), key: "#858".into(), position: None, parent: Some("a".into()), anyway: true, lead: vec![] };
     let json = r##"{"op":"create_for_issue","workspace":"w","key":"#858","parent":"a","anyway":true}"##;
     assert_eq!(serde_json::to_string(&r).unwrap(), json);
     assert_eq!(serde_json::from_str::<Request>(json).unwrap(), r);
@@ -784,6 +784,8 @@ fn v21_shapes() {
     assert_eq!(CONTROL_PROTO_VERSION, 21);
     let r = Request::ListSubIssues { workspace: "w".into(), key: "#11".into() };
     assert_eq!(serde_json::to_string(&r).unwrap(), r##"{"op":"list_sub_issues","workspace":"w","key":"#11"}"##);
+    let r: Request = serde_json::from_str(r##"{"op":"create_for_issue","workspace":"w","key":"#11","lead":["#12"]}"##).unwrap();
+    assert!(matches!(r, Request::CreateForIssue { lead, .. } if lead == ["#12"]));
     let r = Request::DropSubBriefs { workspace: "w".into() };
     assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"op":"drop_sub_briefs","workspace":"w"}"#);
     let e = Event::SubBrief { workspace: "w".into(), key: "#12".into(), about: None };

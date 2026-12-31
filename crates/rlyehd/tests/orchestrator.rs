@@ -878,7 +878,7 @@ fn the_first_prompt_is_never_sent_again() {
             key: "#858".into(),
             position: None,
             parent: Some(lead.id.clone()),
-            anyway: true,
+            anyway: true, lead: vec![],
         };
         answered(&d, &req)
     };
@@ -1016,7 +1016,7 @@ fn an_issue_on_its_way_holds_a_restart_up() {
     let dropped = created_in(&d, "dropped", &ws);
     session_start(&d, &dropped.id, "startup", None);
     assert_eq!(d.ctl().request(&Request::StartIssue { id: dropped.id.clone(), key: "#858".into(), unsent: false, replace: None }), Response::Ok);
-    let launched = match d.ctl().request(&Request::CreateForIssue { workspace: ws.id.clone(), key: "#858".into(), position: None, parent: None, anyway: false }) {
+    let launched = match d.ctl().request(&Request::CreateForIssue { workspace: ws.id.clone(), key: "#858".into(), position: None, parent: None, anyway: false, lead: vec![] }) {
         Response::Created { session } => session,
         r => panic!("{r:?}"),
     };

@@ -70,6 +70,10 @@ impl Tracker for Linear {
         phrases::phrase(texts::WORD, issue)
     }
 
+    fn lead_phrase(&self, issue: &IssueRef, subs: &[String]) -> String {
+        phrases::lead_phrase(texts::WORD, issue, subs)
+    }
+
     fn mentions(&self, text: &str) -> Vec<Mention> {
         texts::mentions(&self.team.key, text)
     }

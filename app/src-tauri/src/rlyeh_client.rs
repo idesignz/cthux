@@ -10,7 +10,7 @@
 
 use cthux_proto::{
     file_build_id, Agent, Blocked, BriefInfo, BriefSettings, BriefWriter, DialogDecision, ErrorCode, Event, IssueList, IssueProblem, IssueSource, Layout,
-    LinearStatus, LinearTeam, Pos, Request, Response, SessionDialogs, SessionInfo, WorkspaceInfo,
+    LinearStatus, LinearTeam, Pos, Request, Response, SessionDialogs, SessionInfo, SubIssueList, WorkspaceInfo,
 };
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -347,9 +347,22 @@ impl RlyehClient {
         position: Option<Pos>,
         parent: Option<&str>,
         anyway: bool,
+        lead: Vec<String>,
     ) -> Result<IssueSession, ApiError> {
         let parent = parent.map(Into::into);
-        issue_session(self.call(&Request::CreateForIssue { workspace: workspace.into(), key: key.into(), position, parent, anyway }).await?)
+        issue_session(self.call(&Request::CreateForIssue { workspace: workspace.into(), key: key.into(), position, parent, anyway, lead }).await?)
+    }
+
+    /// No time limit, as for `start_issue`.
+    pub async fn list_sub_issues(&self, workspace: &str, key: &str) -> Result<SubIssueList, ApiError> {
+        match self.call(&Request::ListSubIssues { workspace: workspace.into(), key: key.into() }).await? {
+            Response::SubIssues { list } => Ok(list),
+            other => Err(ApiError::local(format!("unexpected response to list_sub_issues: {other:?}"))),
+        }
+    }
+
+    pub async fn drop_sub_briefs(&self, workspace: &str) -> Result<(), ApiError> {
+        self.ok(&Request::DropSubBriefs { workspace: workspace.into() }).await
     }
 
     pub async fn unlink_issue(&self, id: &str) -> Result<(), ApiError> {
@@ -614,6 +627,7 @@ fn track(known: &mut Known, ev: &Event) {
         Event::Message { .. }
         | Event::Warnings { .. }
         | Event::Brief { .. }
+        | Event::SubBrief { .. }
         | Event::BriefSettingsChanged { .. }
         | Event::Dialogs { .. }
         | Event::Unknown => {}

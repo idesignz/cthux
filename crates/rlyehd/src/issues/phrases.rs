@@ -16,6 +16,17 @@ pub fn phrase(word: &str, issue: &IssueRef) -> String {
     }
 }
 
+/// For an orchestrator, while sessions for the sub-issues `subs` start below it.
+pub fn lead_phrase(word: &str, issue: &IssueRef, subs: &[String]) -> String {
+    let (sessions, them) = if subs.len() == 1 { ("a session", "it") } else { ("sessions", "them") };
+    let keys = match subs {
+        [all @ .., last] if !all.is_empty() => format!("{} and {last}", all.join(", ")),
+        _ => subs.concat(),
+    };
+    let key = &issue.key;
+    format!("Read {word} issue {key}{PARENT}. cthux is starting {sessions} below you for {keys}. Coordinate {them}, and don't work on the sub-issues yourself.")
+}
+
 /// `before` ends with `work on`, then only `fillers`.
 pub fn after_work_on(before: &str, fillers: &[&str]) -> bool {
     let mut words = before.split_whitespace().rev().map(str::to_ascii_lowercase);
@@ -38,4 +49,23 @@ pub fn parent_key_at(word: &str, text: &str, key: impl Fn(&str) -> Option<usize>
     let at = at + before.len();
     let len = key(&text[at..])?;
     begins(&text[at + len..], PARENT).then_some(at)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_text_for_a_lead() {
+        let issue = IssueRef { key: "#403".into(), ..IssueRef::default() };
+        let text = |subs: &[&str]| lead_phrase("gh", &issue, &subs.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(
+            text(&["#407"]),
+            "Read gh issue #403 and its open sub-issues. cthux is starting a session below you for #407. Coordinate it, and don't work on the sub-issues yourself."
+        );
+        let two = text(&["#407", "#412"]);
+        assert!(two.contains(" is starting sessions below you for #407 and #412. Coordinate them, "), "{two}");
+        assert!(text(&["#1", "#2", "#3"]).contains(" for #1, #2 and #3. "));
+        assert_eq!(parent_key_at("gh", &two, |s| s.starts_with("#403").then_some(4)), Some("Read gh issue ".len()));
+    }
 }

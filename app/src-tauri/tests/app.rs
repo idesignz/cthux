@@ -748,8 +748,11 @@ async fn subscribe_replays_briefs() {
     sub2.abort();
 
     // create_for_issue passes on why there is no session.
-    let err = client.create_for_issue("nope", "#858", None, None, false).await.unwrap_err();
+    let err = client.create_for_issue("nope", "#858", None, None, false, vec![]).await.unwrap_err();
     assert_eq!(err.message, "no workspace \"nope\"");
+    let err = client.list_sub_issues("nope", "#858").await.unwrap_err();
+    assert_eq!(err.message, "no workspace \"nope\"");
+    client.drop_sub_briefs("nope").await.unwrap();
     client.set_unsent(&b.id, true).await.unwrap();
     // start_issue's answers: blocked is `Some`, and a shell can't take an issue.
     assert_eq!(client.start_issue(&b.id, "#858", false, None).await.unwrap(), Some(cthux_proto::Blocked::NoAgent));

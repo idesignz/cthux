@@ -308,7 +308,7 @@ fn a_drop_during_the_change_types_nothing() {
     let id = lab.claude("w", "");
     let requests = [
         Request::StartIssue { id: id.clone(), key: "#12".into(), unsent: false, replace: None },
-        Request::CreateForIssue { workspace: lab.web.id.clone(), key: "#12".into(), position: None, parent: None, anyway: false },
+        Request::CreateForIssue { workspace: lab.web.id.clone(), key: "#12".into(), position: None, parent: None, anyway: false, lead: vec![] },
     ];
     std::thread::scope(|s| {
         let drops = requests.map(|r| s.spawn(|| lab.ask(r)));
@@ -341,7 +341,7 @@ fn a_drop_types_the_phrase_and_links() {
 fn a_canvas_drop_names_the_session_for_the_issue() {
     let lab = Lab::with_shop();
     lab.issue(754, "Cart");
-    let req = Request::CreateForIssue { workspace: lab.web.id.clone(), key: "SHOP-754".into(), position: None, parent: None, anyway: false };
+    let req = Request::CreateForIssue { workspace: lab.web.id.clone(), key: "SHOP-754".into(), position: None, parent: None, anyway: false, lead: vec![] };
     let Response::Created { session } = lab.ask(req) else { panic!("no session") };
     assert_eq!(session.name, "shop-754");
     wait_for("the prompt", || lab.read("prompt-shop-754") == "work on linear issue SHOP-754");

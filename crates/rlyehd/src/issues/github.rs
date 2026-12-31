@@ -143,6 +143,10 @@ impl Tracker for GitHub {
         phrases::phrase(WORD, issue)
     }
 
+    fn lead_phrase(&self, issue: &IssueRef, subs: &[String]) -> String {
+        phrases::lead_phrase(WORD, issue, subs)
+    }
+
     fn mentions(&self, text: &str) -> Vec<Mention> {
         let mut found: Vec<Mention> = Vec::new();
         let mut add = |key: String, phrase: bool| match found.iter_mut().find(|m| m.key == key) {
