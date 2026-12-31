@@ -155,6 +155,11 @@ async fn handle(svc: &Arc<Service>, req: Request, events: &mut Option<broadcast:
         Request::CreateForIssue { workspace, key, position, parent, anyway } => {
             svc.create_for_issue(&workspace, &key, position, parent.as_deref(), anyway).await
         }
+        Request::ListSubIssues { workspace, key } => svc.list_sub_issues(&workspace, &key).await,
+        Request::DropSubBriefs { workspace } => {
+            svc.drop_sub_briefs(&workspace);
+            Response::Ok
+        }
         Request::UnlinkIssue { id } => found(svc.unlink_issue(&id), &id),
         Request::AcceptSuggestion { id } => found(svc.accept_suggestion(&id).await, &id),
         Request::DismissSuggestion { id } => found(svc.dismiss_suggestion(&id), &id),

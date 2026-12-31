@@ -6,7 +6,7 @@ use std::path::PathBuf;
 /// The control API's version (`Response::Version::proto`). Changes to it
 /// stay additive: new requests, responses and events; old ones keep their
 /// shape.
-pub const CONTROL_PROTO_VERSION: u16 = 20;
+pub const CONTROL_PROTO_VERSION: u16 = 21;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -406,6 +406,13 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         anyway: bool,
     },
+    /// The open sub-issues of an issue: answered with `Response::SubIssues`,
+    /// or an error that says why they can't be read. Briefs that it says are
+    /// on their way come as `Event::SubBrief`; those of an earlier request
+    /// that nobody has begun are dropped.
+    ListSubIssues { workspace: String, key: String },
+    /// Nobody waits for the briefs of sub-issues any more.
+    DropSubBriefs { workspace: String },
     UnlinkIssue { id: String },
     /// Link the issue suggested for session `id`, if it is still open.
     AcceptSuggestion { id: String },
@@ -536,6 +543,7 @@ pub enum Response {
     /// `warnings`: the whole current list.
     Status { warnings: Vec<String> },
     Issues { list: IssueList },
+    SubIssues { list: SubIssueList },
     /// `https://host/owner/repo`. `None`: it has none, or there is no such
     /// session.
     RepoAddress { url: Option<String> },
@@ -580,6 +588,9 @@ pub enum Event {
     Warnings { warnings: Vec<String> },
     /// A brief changed; upsert by `session`.
     Brief { brief: BriefInfo },
+    /// The brief of a sub-issue (see `Request::ListSubIssues`). `about`:
+    /// `None` if it can't be written.
+    SubBrief { workspace: String, key: String, about: Option<String> },
     /// Not named like `Response::BriefSettings`: event and response types
     /// share a connection and must not collide.
     BriefSettingsChanged { settings: BriefSettings },

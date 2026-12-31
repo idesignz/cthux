@@ -423,7 +423,7 @@ fn look_up(session: &str, keys: Vec<String>, source: Source, under: Option<Strin
 }
 
 /// A writer's text as one line; None if there's nothing in it.
-fn tidy(s: &str) -> Option<String> {
+pub(crate) fn tidy(s: &str) -> Option<String> {
     let s = clean_text(s).split_whitespace().collect::<Vec<_>>().join(" ");
     (!s.is_empty()).then_some(s)
 }

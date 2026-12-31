@@ -24,6 +24,7 @@ pub mod scrollback;
 pub mod shell_integration;
 pub mod spawn;
 pub mod store;
+mod sub_briefs;
 pub mod tools;
 pub mod trial;
 pub mod workspaces;

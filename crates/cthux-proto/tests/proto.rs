@@ -96,7 +96,7 @@ fn version_and_shutdown_json_shapes() {
     assert_eq!(serde_json::to_string(&Request::Version).unwrap(), r#"{"op":"version"}"#);
     assert_eq!(serde_json::to_string(&Request::Shutdown).unwrap(), r#"{"op":"shutdown"}"#);
     let v = Response::Version { version: "0.1.0".into(), build: "0123abcd".into(), proto: CONTROL_PROTO_VERSION, pid: 42 };
-    let json = r#"{"type":"version","version":"0.1.0","build":"0123abcd","proto":20,"pid":42}"#;
+    let json = r#"{"type":"version","version":"0.1.0","build":"0123abcd","proto":21,"pid":42}"#;
     assert_eq!(serde_json::to_string(&v).unwrap(), json);
     assert_eq!(serde_json::from_str::<Response>(json).unwrap(), v);
 }
@@ -767,7 +767,7 @@ fn a_secret_isnt_shown() {
 
 #[test]
 fn v20_shapes() {
-    assert_eq!(CONTROL_PROTO_VERSION, 20);
+    assert!(CONTROL_PROTO_VERSION >= 20);
     let team = LinearTeam { id: "t1".into(), key: "SHOP".into(), name: "Webshop".into() };
     let set = Request::SetIssueSource { workspace: "w".into(), source: IssueSource::Linear { team: team.clone() } };
     let json = r#"{"op":"set_issue_source","workspace":"w","source":{"tracker":"linear","team":{"id":"t1","key":"SHOP","name":"Webshop"}}}"#;
@@ -777,4 +777,19 @@ fn v20_shapes() {
     assert_eq!(serde_json::to_string(&status).unwrap(), json);
     let teams = Response::LinearTeams { teams: vec![team], problem: Some(IssueProblem::KeyRefused) };
     assert_eq!(serde_json::from_str::<Response>(&serde_json::to_string(&teams).unwrap()).unwrap(), teams);
+}
+
+#[test]
+fn v21_shapes() {
+    assert_eq!(CONTROL_PROTO_VERSION, 21);
+    let r = Request::ListSubIssues { workspace: "w".into(), key: "#11".into() };
+    assert_eq!(serde_json::to_string(&r).unwrap(), r##"{"op":"list_sub_issues","workspace":"w","key":"#11"}"##);
+    let r = Request::DropSubBriefs { workspace: "w".into() };
+    assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"op":"drop_sub_briefs","workspace":"w"}"#);
+    let e = Event::SubBrief { workspace: "w".into(), key: "#12".into(), about: None };
+    assert_eq!(serde_json::to_string(&e).unwrap(), r##"{"type":"sub_brief","workspace":"w","key":"#12","about":null}"##);
+    let json = r##"{"type":"sub_issues","list":{"issues":[{"issue":{"key":"#12","title":"T","url":"u","updated_at":""}}]}}"##;
+    let Response::SubIssues { list } = serde_json::from_str(json).unwrap() else { panic!("another response") };
+    let sub = &list.issues[0];
+    assert_eq!((list.elsewhere, sub.issue.key.as_str(), &sub.start, &sub.about, sub.writing), (0, "#12", &None, &None, false));
 }

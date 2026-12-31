@@ -11,11 +11,12 @@ use crate::agent::adapter_for;
 use crate::agent::text::clean_text;
 use crate::api::{bad_request, start_session, NewSession};
 use crate::authority;
-use crate::briefs::{Action, Answer, BriefBook, Part, Source, Tree};
+use crate::briefs::{Action, Answer, BriefBook, Part, Source, Tree, Written};
 use crate::issues::{repo_address, Access, tracker, IssueDetails, Project, Tracker};
 use crate::pulls::Looks;
 use crate::registry::{now_ms, Dropped, Registry, Service};
 use crate::spawn;
+use crate::sub_briefs::SubBriefs;
 use crate::tools::Tools;
 use crate::writer::{self, WriteError, Writers};
 use cthux_proto::*;
@@ -39,29 +40,37 @@ const REREAD_TO_REPLACE: Duration = Duration::from_secs(30);
 
 /// Where to look for a workspace's issues.
 #[derive(Debug, Clone, Default, PartialEq)]
-struct Place {
-    folder: PathBuf,
+pub(crate) struct Place {
+    pub(crate) folder: PathBuf,
     source: IssueSource,
 }
 
 impl Place {
-    fn of(w: &WorkspaceInfo) -> Place {
+    pub(crate) fn of(w: &WorkspaceInfo) -> Place {
         Place { folder: w.folder.clone(), source: w.issues.clone() }
     }
 
-    fn tracker(&self) -> Box<dyn Tracker> {
+    pub(crate) fn tracker(&self) -> Box<dyn Tracker> {
         tracker(&self.source)
     }
 }
 
 const SOURCE_CHANGED: &str = "The issues of this workspace come from somewhere else now. Drop it again.";
 
-type Job = (String, Part);
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Job {
+    /// A part of a session's brief.
+    Session(String, Part),
+    /// The brief of a sub-issue that the user may choose.
+    Sub(IssueId),
+}
 
 /// The parts to write, one at a time.
 #[derive(Debug, Default)]
 pub struct Queue {
     waiting: VecDeque<Job>,
+    /// The sub-issues, which can be many: they go after all sessions.
+    subs: VecDeque<Job>,
     running: bool,
 }
 
@@ -70,15 +79,16 @@ impl Queue {
     /// as waiting: added again, it goes again afterwards. True: nothing ran,
     /// so the caller is to work the queue off.
     pub fn push(&mut self, job: Job) -> bool {
-        if !self.waiting.contains(&job) {
-            self.waiting.push_back(job);
+        let line = if matches!(job, Job::Sub(_)) { &mut self.subs } else { &mut self.waiting };
+        if !line.contains(&job) {
+            line.push_back(job);
         }
         !std::mem::replace(&mut self.running, true)
     }
 
     /// The next one to run, the last one being over. None: that's all.
     pub fn pop(&mut self) -> Option<Job> {
-        let job = self.waiting.pop_front();
+        let job = self.waiting.pop_front().or_else(|| self.subs.pop_front());
         self.running = job.is_some();
         job
     }
@@ -86,7 +96,7 @@ impl Queue {
 
 /// An issue as `(workspace, key)`, or a session's folder as `(session, key)`
 /// with the key of the issue it's named for.
-type IssueId = (String, String);
+pub(crate) type IssueId = (String, String);
 
 /// What is read more than once: the issues in briefs, or those that folders
 /// are named for.
@@ -134,6 +144,7 @@ pub(crate) struct BriefWork {
     pub(crate) tools: Arc<Tools>,
     pub(crate) access: Access,
     writers: Writers,
+    pub(crate) subs: Mutex<SubBriefs>,
     queue: Mutex<Queue>,
     /// Why Apple's model can't be used, as far as known.
     apple_problem: Mutex<Option<String>>,
@@ -162,6 +173,7 @@ impl BriefWork {
             tools,
             apple_problem: Mutex::new(writers.apple_missing()),
             writers,
+            subs: Mutex::default(),
             queue: Mutex::default(),
             checking: AtomicBool::new(false),
             rereads: Mutex::default(),
@@ -173,7 +185,7 @@ impl BriefWork {
     }
 }
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -1185,7 +1197,11 @@ impl Service {
 
 impl Service {
     fn queue_write(self: &Arc<Self>, session: String, part: Part) {
-        if lock(&self.work.queue).push((session, part)) {
+        self.queue_job(Job::Session(session, part));
+    }
+
+    pub(crate) fn queue_job(self: &Arc<Self>, job: Job) {
+        if lock(&self.work.queue).push(job) {
             tokio::spawn(self.clone().write_queued());
         }
     }
@@ -1201,21 +1217,24 @@ impl Service {
     async fn write_queued(self: Arc<Self>) {
         loop {
             let next = lock(&self.work.queue).pop();
-            let Some((id, part)) = next else { return };
+            let Some(job) = next else { return };
             let svc = self.clone();
             // A task of its own: a panic there doesn't end the queue.
-            let _ = tokio::spawn(async move { svc.write_part(&id, part).await }).await;
+            let _ = tokio::spawn(async move {
+                match job {
+                    Job::Session(id, part) => svc.write_part(&id, part).await,
+                    Job::Sub(issue) => svc.write_sub(issue).await,
+                }
+            })
+            .await;
         }
     }
 
     /// Has the chosen writer write `part`, if the session still wants it.
     async fn write_part(self: &Arc<Self>, id: &str, part: Part) {
-        if self.brief_settings_known().writer == BriefWriter::Apple && self.apple_is_out() {
-            self.check_apple().await;
-            if self.apple_is_out() {
-                // Still wanted; written when the model is back.
-                return;
-            }
+        if self.writer_stays_out().await {
+            // Still wanted; written when the model is back.
+            return;
         }
         let start = self.with(|reg| {
             reg.live(id)?;
@@ -1230,13 +1249,7 @@ impl Service {
         });
         let Some((by, material, has_issue, generation, actions)) = start else { return };
         self.carry_out(actions);
-        let svc = self.clone();
-        let write = async move { svc.work.writers.write(by, part, has_issue, &material).await };
-        // A task of its own: a panic there is a failure like any other. Its
-        // message isn't passed on to the failure, but Rust's default hook
-        // still prints it to rlyehd's log.
-        let written = tokio::spawn(write).await;
-        let result = match written.unwrap_or_else(|_| Err(WriteError::Failed("the writer panicked".into()))) {
+        let result = match self.write_with(by, part, has_issue, material).await {
             Ok(w) => Ok(w),
             // No failure of this brief, and no reason to ask Claude.
             Err(WriteError::Unavailable(why)) if by == BriefWriter::Apple => {
@@ -1250,6 +1263,31 @@ impl Service {
             }
         };
         self.change_briefs(|reg| Some(reg.briefs.written(id, part, generation, result, by, now_ms())));
+    }
+
+    /// The chosen writer is Apple's model, and a new check says as well that
+    /// it can't be used.
+    pub(crate) async fn writer_stays_out(self: &Arc<Self>) -> bool {
+        if !self.writer_is_out() {
+            return false;
+        }
+        self.check_apple().await;
+        self.writer_is_out()
+    }
+
+    /// As far as known.
+    pub(crate) fn writer_is_out(&self) -> bool {
+        self.brief_settings_known().writer == BriefWriter::Apple && self.apple_is_out()
+    }
+
+    pub(crate) async fn write_with(self: &Arc<Self>, by: BriefWriter, part: Part, has_issue: bool, material: String) -> Result<Written, WriteError> {
+        let svc = self.clone();
+        let write = async move { svc.work.writers.write(by, part, has_issue, &material).await };
+        // A task of its own: a panic there is a failure like any other. Its
+        // message isn't passed on to the failure, but Rust's default hook
+        // still prints it to rlyehd's log.
+        let written = tokio::spawn(write).await;
+        written.unwrap_or_else(|_| Err(WriteError::Failed("the writer panicked".into())))
     }
 
     /// The settings as far as known; a check of Apple's model follows, whose
@@ -1305,7 +1343,7 @@ impl Service {
     }
 
     /// In the background, unless a check runs already.
-    fn check_apple_later(self: &Arc<Self>) {
+    pub(crate) fn check_apple_later(self: &Arc<Self>) {
         if self.work.checking.swap(true, Ordering::Relaxed) {
             return;
         }
@@ -1316,7 +1354,7 @@ impl Service {
         });
     }
 
-    fn set_apple_problem(self: &Arc<Self>, problem: Option<String>) {
+    pub(crate) fn set_apple_problem(self: &Arc<Self>, problem: Option<String>) {
         let out = problem.is_some();
         let changed = {
             let mut known = lock(&self.work.apple_problem);
@@ -1340,7 +1378,7 @@ mod tests {
 
     #[test]
     fn queue_rules() {
-        let job = |id: &str, part| (id.to_string(), part);
+        let job = |id: &str, part| Job::Session(id.to_string(), part);
         let mut q = Queue::default();
         assert_eq!(q.pop(), None);
         // The first one starts the work, the others only wait.
@@ -1360,5 +1398,18 @@ mod tests {
         // Worked off: the next one starts it again.
         assert!(q.push(job("a", Part::About)));
         assert_eq!(q.pop(), Some(job("a", Part::About)));
+    }
+    #[test]
+    fn sub_issues_wait_for_all_sessions() {
+        let sub = |key: &str| Job::Sub(("w".into(), key.into()));
+        let mut q = Queue::default();
+        assert!(q.push(sub("#1")));
+        assert!(!q.push(sub("#2")));
+        assert!(!q.push(sub("#2")), "waits already");
+        assert!(!q.push(Job::Session("a".into(), Part::About)));
+        assert_eq!(q.pop(), Some(Job::Session("a".into(), Part::About)));
+        assert_eq!(q.pop(), Some(sub("#1")));
+        assert_eq!(q.pop(), Some(sub("#2")));
+        assert_eq!(q.pop(), None);
     }
 }
