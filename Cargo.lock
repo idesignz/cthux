@@ -656,7 +656,7 @@ checksum = "8fd9f3db6f2cfef61c10613071955154ffdc9e515daebff26de4b54e35038fdd"
 
 [[package]]
 name = "cthux-app"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "cthux-proto",
  "flate2",
@@ -677,7 +677,7 @@ dependencies = [
 
 [[package]]
 name = "cthux-holder"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "cthux-proto",
  "libc",
@@ -688,7 +688,7 @@ dependencies = [
 
 [[package]]
 name = "cthux-hook"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "cthux-proto",
  "serde_json",
@@ -696,7 +696,7 @@ dependencies = [
 
 [[package]]
 name = "cthux-proto"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "getrandom 0.2.17",
  "serde",
@@ -707,7 +707,7 @@ dependencies = [
 
 [[package]]
 name = "cthux-test-bridge"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "cthux-app",
  "cthux-proto",
@@ -3043,7 +3043,7 @@ dependencies = [
 
 [[package]]
 name = "rlyehd"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "cthux-proto",
