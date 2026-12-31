@@ -1429,6 +1429,35 @@ describe("dropping an issue with sub-issues", () => {
     expect(vi.mocked(dropSubBriefs).mock.calls).toEqual([["default"]]);
   });
 
+  it("the_terminal_gets_the_keyboard_back", async () => {
+    live("landing");
+    await renderApp();
+    typeIn("landing");
+    await open(pane());
+    expect(termFocus).not.toHaveBeenCalled();
+    click("Cancel");
+    expect(termFocus).toHaveBeenCalled();
+  });
+
+  it("hidden_it_names_all_that_failed", async () => {
+    await renderApp(lead());
+    await open(node("lead"));
+    tick("#12");
+    tick("#14");
+    vi.useFakeTimers();
+    try {
+      click("Start 2 sessions");
+      act(() => void vi.advanceTimersByTime(15_000));
+      click("Hide");
+      await made[0]!.fail({ code: "bad_request", message: "No room.", suggestion: null });
+      await made[1]!.fail({ code: "bad_request", message: "Too late.", suggestion: null });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(dialog()!.textContent).toContain("Couldn't start #12, #14");
+    expect(dialog()!.textContent).toContain("#12: No room. #14: Too late.");
+  });
+
   it("one_session_for_all_is_as_before", async () => {
     await renderApp();
     await open(pane());
