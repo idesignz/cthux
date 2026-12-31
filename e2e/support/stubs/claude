@@ -13,7 +13,10 @@ if [ "$1" = --help ]; then echo '  --system-prompt-snapshot <mode>'; exit 0; fi
 case " $* " in *" -p "*)
   part=done
   case "$*" in *'"about"'*) part=about ;; esac
+  # Its first line is the title of the issue: one can have an answer of its own.
+  IFS= read -r title
   cat >/dev/null
+  if [ -f "$CTHUX_HOME/brief/$part-$title.json" ]; then part=$part-$title; fi
   exec cat "$CTHUX_HOME/brief/$part.json" 2>/dev/null
   ;;
 esac

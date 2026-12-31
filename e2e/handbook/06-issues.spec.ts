@@ -5,7 +5,7 @@ import { box } from "../support/canvas.ts";
 import { capture } from "../support/capture.ts";
 import { fixTimes, issueUrl, Project, pullUrl, type Issue } from "../support/issues.ts";
 import { KEY, Linear, type LinearIssue } from "../support/linear.ts";
-import { panelOf } from "../support/orchestrators.ts";
+import { claudeSession, panelOf } from "../support/orchestrators.ts";
 import { APPLE_OFF } from "../support/settings.ts";
 import { expect, test, type Cthux } from "../support/test.ts";
 
@@ -147,6 +147,89 @@ test("an issue with sub-issues is read first [issues.drop-parent]", async ({ cth
   await expect
     .poll(() => project.typed("lead"))
     .toBe("Read gh issue #11 and its open sub-issues and suggest how to split them across sessions. Don't start working on it until I say so.\n");
+});
+
+const chooser = (cthux: Cthux, parent = "#11") => cthux.page.getByRole("dialog", { name: `Start sub-issues of ${parent}` });
+const subIssue = (cthux: Cthux, n: number) => chooser(cthux).getByRole("listitem").filter({ hasText: `#${n}` });
+const CANVAS = { x: 700, y: 500 };
+const PARENT: Issue = { ...SITE, subs: [1, 4] };
+const FORM: Issue = { n: 17, title: "Contact form", parent: 11, body: "Visitors can write to us. We answer within a day." };
+const WITH_SUBS = [FOOTER, PARENT, { ...HOME, body: "The first page that visitors see. It is empty." }, { ...PRICES, body: "What everything costs." }, FORM];
+
+test("choose sub-issues to start [issues.subs-dialog, issues.subs-about, issues.subs-choose, issues.subs-taken, issues.subs-start, issues.subs-lead, issues.subs-again]", async ({ cthux, claude }) => {
+  const project = await Project.open(cthux, WITH_SUBS);
+  await project.written("about", { name: "Start page", about: "The start page gets a picture, a greeting and the opening hours." }, HOME.title);
+  await project.written("about", { name: "Prices", about: "One page lists all products with their prices." }, PRICES.title);
+  await project.written("about", { name: "Form", about: "A form sends what visitors write to the office." }, FORM.title);
+  await cthux.invoke("set_brief_writer", { writer: "claude" });
+  await project.session("website-16", { x: 0, y: 0 });
+  await claude("website-16").works("work on #16");
+  await expect(issue(cthux, 11)).toContainText("1/4");
+  await drop(cthux, 11, CANVAS);
+  const dialog = chooser(cthux);
+  await expect(dialog).toContainText("Below a new orchestrator");
+  await expect(subIssue(cthux, 15)).toContainText("The start page gets a picture, a greeting and the opening hours.");
+  await expect(subIssue(cthux, 17)).toContainText("A form sends what visitors write to the office.");
+  await expect(subIssue(cthux, 16)).toContainText("in website-16");
+  await expect(subIssue(cthux, 16).getByRole("checkbox")).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "Select all" }).check();
+  await expect(button(dialog, "Start 2 sessions")).toBeEnabled();
+  await expect(subIssue(cthux, 16).getByRole("checkbox")).not.toBeChecked();
+  await subIssue(cthux, 17).getByRole("checkbox").uncheck();
+  await capture(dialog, "sub-issues");
+  await button(dialog, "Start 1 session").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(cthux.card("website-11").locator(".orchestrator-badge")).toHaveText("◆ ORCHESTRATOR");
+  await expect(cthux.card("website-15").locator(".led-by")).toHaveText("↑ website-11");
+  await expect.poll(() => project.prompt("website-11")).toMatch(/^Read gh issue #11 and its open sub-issues\. cthux is starting a session below you for #15\./);
+  await expect.poll(() => project.prompt("website-15")).toMatch(/^work on gh issue #15\./);
+  // The next ones. The brief of website-11 has opened over the canvas.
+  await button(brief(cthux), "close").click();
+  await drop(cthux, 11, { x: 1000, y: 700 });
+  await expect(dialog).toContainText("Below website-11");
+  await expect(subIssue(cthux, 15)).toContainText("in website-15");
+  await subIssue(cthux, 17).getByRole("checkbox").check();
+  await button(dialog, "Start 1 session").click();
+  await expect(cthux.card("website-17").locator(".led-by")).toHaveText("↑ website-11");
+  await expect(cthux.page.locator(".sess")).toHaveCount(4);
+});
+
+test("sub-issues without a brief, and some elsewhere [issues.subs-first-sentence, issues.subs-elsewhere]", async ({ cthux }) => {
+  // The stand-in for Apple's model writes nothing.
+  await Project.open(cthux, [...WITH_SUBS, { n: 3, title: "The logo", parent: 11, repository: "example/logos" }]);
+  await drop(cthux, 11, CANVAS);
+  await expect(subIssue(cthux, 17)).toContainText("“Visitors can write to us.”");
+  await expect(chooser(cthux)).toContainText("1 more is in another project.");
+  await expect(chooser(cthux).getByRole("listitem")).toHaveCount(3);
+});
+
+test("sub-issues below an orchestrator, and one that fails [issues.subs-onto, issues.subs-failed]", async ({ cthux }) => {
+  const project = await Project.open(cthux, WITH_SUBS);
+  await claudeSession(cthux, "lead", { workspace: project.workspace, orchestrator: true, x: 0, y: 0 }, "~/website");
+  await project.unreadable(15);
+  await drop(cthux, 11, cthux.card("lead"));
+  const dialog = chooser(cthux);
+  await expect(dialog).toContainText("Below lead");
+  await subIssue(cthux, 15).getByRole("checkbox").check();
+  await subIssue(cthux, 17).getByRole("checkbox").check();
+  await button(dialog, "Start 2 sessions").click();
+  await expect(subIssue(cthux, 17)).toContainText("Started");
+  await expect(subIssue(cthux, 15)).toContainText("Couldn't read #15.");
+  await expect(button(dialog, "Start 1 session")).toBeEnabled();
+  await button(dialog, "Cancel").click();
+  await expect(cthux.card("website-17").locator(".led-by")).toHaveText("↑ lead");
+  await expect(cthux.page.locator(".sess")).toHaveCount(2);
+});
+
+test("one session for all sub-issues [issues.subs-one]", async ({ cthux }) => {
+  const project = await Project.open(cthux, WITH_SUBS);
+  await drop(cthux, 11, CANVAS);
+  await button(chooser(cthux), "One session for all").click();
+  await expect(cthux.card("website-11")).toBeVisible();
+  await expect
+    .poll(() => project.prompt("website-11"))
+    .toBe("Read gh issue #11 and its open sub-issues and suggest how to split them across sessions. Don't start working on it until I say so.");
+  await expect(cthux.page.locator(".sess")).toHaveCount(1);
 });
 
 test("Esc ends a drag [issues.drop-esc]", async ({ cthux }) => {
@@ -654,4 +737,17 @@ test("why there are no issues from Linear [linear.no-key, linear.refused, linear
   await expect(list(cthux)).toContainText("Connect Linear in Settings to see issues.");
   await button(list(cthux), "Open settings").click();
   await expect(settingsDialog(cthux)).toBeVisible();
+});
+
+test("sub-issues in Linear [linear.subs]", async ({ cthux }) => {
+  const project = await Project.open(cthux, []);
+  const linear = await Linear.with(cthux, [...TEAM, { n: 15, title: "Start page", parent: 11, status: "In Review" }]);
+  await linear.use(project.workspace);
+  await expect(linearIssue(cthux, 11)).toContainText("1/3");
+  await dropLinear(cthux, 11, CANVAS);
+  const dialog = chooser(cthux, "WEB-11");
+  await expect(dialog.getByRole("listitem")).toHaveCount(1);
+  await expect(dialog.getByRole("listitem")).toContainText("WEB-15 Start page");
+  await expect(dialog.getByRole("listitem")).toContainText("In Review");
+  await expect(dialog).toContainText("1 more is in another project.");
 });

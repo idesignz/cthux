@@ -51,6 +51,7 @@ cthux remembers the team of each workspace. To go back to GitHub, or to another 
 - Below its number, each issue shows its status in Linear, such as **Todo**. If there is no room for all of it, point at it to read the rest. <!-- claim: linear.status -->
 - When you drop an issue on a session, cthux types `work on linear issue WEB-12`. <!-- claim: linear.drop -->
 - A session that you start by dropping an issue onto the canvas is named for the issue, such as `web-12`. <!-- claim: linear.drop-canvas -->
+- The dialog for [several sub-issues](#start-several-sub-issues-at-once) shows the status of each, and leaves out those of other teams. <!-- claim: linear.subs -->
 - cthux notices `work on WEB-12`, and a folder that is named for the issue, such as `web-12-footer`. <!-- claim: linear.phrase, linear.folder --> If you only mention an issue, write it in capitals: `web-12` could also be the session. <!-- claim: linear.mention, linear.small -->
 - Pull requests are still followed on GitHub. cthux doesn't know merge requests on GitLab. <!-- claim: linear.pulls -->
 
@@ -73,9 +74,27 @@ The card now shows the issue. In the list, the issue says **in** and the name of
 
 Drag an issue onto an empty spot of the canvas to start a new Claude session for it. The session gets the name of the workspace and the number of the issue, such as `website-12`. <!-- claim: issues.drop-canvas -->
 
-If the issue has open sub-issues, Claude doesn't start working. It is asked to read them, to suggest how to split them across sessions, and to wait for you. <!-- claim: issues.drop-parent -->
+If you drop an issue with open sub-issues on a session, Claude doesn't start working. It is asked to read them, to suggest how to split them across sessions, and to wait for you. <!-- claim: issues.drop-parent -->
 
 Press Esc while you drag to change your mind. <!-- claim: issues.drop-esc -->
+
+### Start several sub-issues at once
+
+Drag an issue with open sub-issues onto an empty spot of the canvas, or onto an [orchestrator](07-orchestrators.md). A dialog lists its open sub-issues. <!-- claim: issues.subs-dialog -->
+
+![The dialog Start sub-issues of #11, with three sub-issues and what each is about. The first one is ticked, and website-16 works on the second one](images/sub-issues.png)
+
+1. Read what each one is about. It is written while you look, by the AI that [writes your briefs](#who-writes-it). If it can't be written, you see the first sentence of the issue. <!-- claim: issues.subs-about, issues.subs-first-sentence -->
+2. Tick those that you want to start, or **Select all**. One that a session works on already can't be ticked. <!-- claim: issues.subs-choose, issues.subs-taken -->
+3. Click **Start 2 sessions**, with the number of those you ticked. <!-- claim: issues.subs-start -->
+
+cthux makes an orchestrator for the issue, such as `website-11`, and below it a session for each sub-issue that you ticked. <!-- claim: issues.subs-lead --> If you dropped the issue on an orchestrator, they go below that one. <!-- claim: issues.subs-onto -->
+
+To start more of them later, drop the issue on the canvas again. The new sessions go below the same orchestrator. <!-- claim: issues.subs-again -->
+
+- If one can't be started, the dialog stays open and says why. The others start all the same. <!-- claim: issues.subs-failed -->
+- **One session for all** starts a single session instead, which suggests how to split the issue and waits for you. <!-- claim: issues.subs-one -->
+- Sub-issues of another repository aren't listed. The dialog says how many there are. <!-- claim: issues.subs-elsewhere -->
 
 ### When a session can't take it
 

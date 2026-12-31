@@ -15,6 +15,8 @@ export interface Issue {
   parent?: number;
   /** How many of its sub-issues are closed, and how many there are. */
   subs?: [closed: number, all: number];
+  /** `owner/name`, if it is in another repository. */
+  repository?: string;
 }
 
 export interface Pull {
@@ -63,7 +65,7 @@ export class Project {
 
   /** The open issues on GitHub from now on. */
   async issues(issues: Issue[]) {
-    const node = ({ n, title, body = "", parent, subs = [0, 0] }: Issue) => ({
+    const node = ({ n, title, body = "", parent, subs = [0, 0], repository = "example/website" }: Issue) => ({
       number: n,
       title,
       url: issueUrl(n),
@@ -72,9 +74,13 @@ export class Project {
       updatedAt: "2026-01-01T00:00:00Z",
       parent: parent === undefined ? null : { number: parent },
       subIssuesSummary: { completed: subs[0], total: subs[1] },
+      repository: { nameWithOwner: repository },
     });
+    for (const { n } of issues.filter((i) => i.subs)) {
+      await this.answer(`subs-${n}`, { issue: { repository: { nameWithOwner: "example/website" }, subIssues: { nodes: issues.filter((i) => i.parent === n).map(node) } } });
+    }
     for (const issue of issues) await this.answer(String(issue.n), { issue: node(issue) });
-    await this.answer("list", { issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: issues.map(node) } });
+    await this.answer("list", { issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: issues.filter((i) => !i.repository).map(node) } });
   }
 
   /** The pull requests on GitHub from now on; `ofBranch`: the one of the branch that is asked for. */
@@ -93,9 +99,14 @@ export class Project {
     else await this.put("gh/exit", String(code));
   }
 
-  /** What Claude answers when cthux has it write a brief. */
-  async written(part: "about" | "done", answer: object) {
-    await this.put(`brief/${part}.json`, JSON.stringify({ structured_output: answer }));
+  /** `gh` can't read this issue any more. */
+  async unreadable(n: number) {
+    await rm(path.join(this.cthux.state, `gh/${n}.json`));
+  }
+
+  /** What Claude answers when cthux has it write a brief; `title`: only for this issue. */
+  async written(part: "about" | "done", answer: object, title?: string) {
+    await this.put(`brief/${title === undefined ? part : `${part}-${title}`}.json`, JSON.stringify({ structured_output: answer }));
   }
 
   async session(name: string, more: object = {}): Promise<string> {
