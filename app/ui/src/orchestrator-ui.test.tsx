@@ -50,6 +50,7 @@ vi.mock("./bridge", () => ({
   restartSession: vi.fn(),
   setPosition: vi.fn(async () => {}),
   setDone: vi.fn(async () => {}),
+  setTitle: vi.fn(async () => {}),
   setUnsent: vi.fn(async () => {}),
   setTidy: vi.fn(async () => {}),
   completePath: vi.fn(),
@@ -104,7 +105,7 @@ let x = 0;
 const sess = (id: string, over: Partial<SessionInfo> = {}): SessionInfo => ({
   id, name: id, agent: "claude", cwd: "/w", state: "idle", socket: `/s/${id}`, agent_session_id: `c-${id}`, workspace: "default",
   parent: null, position: { x: (x += 900), y: 0 }, done: false, agent_cwd: null, activity: null, running: null, agent_session_cwd: null,
-  created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [], ...over,
+  created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, title: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [], ...over,
 });
 const told = (by: string | null, over: Partial<Told> = {}): Told => ({ orchestrator: false, answers: true, by, by_name: by, by_decides: true, instructions: null, ...over });
 const LEAD = { orchestrator: true, told: told(null, { orchestrator: true }) };

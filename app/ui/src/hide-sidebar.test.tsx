@@ -30,6 +30,7 @@ vi.mock("./bridge", () => ({
   createWorkspace: vi.fn(),
   setPosition: vi.fn(async () => {}),
   setDone: vi.fn(async () => {}),
+  setTitle: vi.fn(async () => {}),
   setUnsent: vi.fn(async () => {}),
   setTidy: vi.fn(async () => {}),
   completePath: vi.fn(),
@@ -92,7 +93,7 @@ const HOME: WorkspaceInfo = { id: "default", name: "Home", folder: "/h", tidy: f
 const OTHER: WorkspaceInfo = { id: "b", name: "beta", folder: "/b", tidy: false };
 const sess = (id: string, p: Partial<SessionInfo> = {}): SessionInfo => ({
   id, name: id, agent: "shell", cwd: "/h", state: "idle", socket: `/s/${id}`, agent_session_id: null, workspace: "default",
-  parent: null, position: { x: 0, y: 0 }, done: false, agent_cwd: null, activity: null, running: null, agent_session_cwd: null, created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [], ...p,
+  parent: null, position: { x: 0, y: 0 }, done: false, agent_cwd: null, activity: null, running: null, agent_session_cwd: null, created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, title: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [], ...p,
 });
 async function renderApp(sessions: SessionInfo[] = []) {
   fake.sessions = sessions;

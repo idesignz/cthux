@@ -64,7 +64,7 @@ import { dropPending, forgetSession, hasUnsent } from "./unsent";
 
 const session = (state: SessionInfo["state"]): SessionInfo => ({
   id: "s1", name: "s1", agent: "claude", cwd: "/w", state, socket: "/s", agent_session_id: null, workspace: null, parent: null,
-  position: null, done: false, agent_cwd: null, activity: null, running: null, agent_session_cwd: null, created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [],
+  position: null, done: false, agent_cwd: null, activity: null, running: null, agent_session_cwd: null, created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, title: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [],
 });
 const options = { fontSize: 13, fontFamily: "m", theme: {}, scrollback: 1, cursorBlink: false } as never;
 const mount = async (state: SessionInfo["state"] = "idle") => {

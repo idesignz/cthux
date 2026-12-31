@@ -466,6 +466,104 @@ button.ws-fold:hover {
   white-space: nowrap;
 }
 
+/* The title gives way first, then the name. */
+.sess-title {
+  min-width: 0;
+  flex: 0 1000 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.sess-name:has(+ .sess-title),
+.sess-name:has(+ .title-field) {
+  flex: 0 1 auto;
+}
+
+.sess .sess-title {
+  flex: 1 1000 0;
+}
+
+.wait-name .sess-title {
+  margin-left: 6px;
+}
+
+.title-field {
+  flex: 1 1 0;
+  min-width: 40px;
+  height: 15px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--accent);
+  border-radius: 0;
+  outline: none;
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+  background: none;
+  cursor: text;
+}
+
+.sess.editing .sess-state {
+  display: none;
+}
+
+.named {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.named:has(.title-field) {
+  flex: 1 1 0;
+}
+
+.title-edit {
+  flex: none;
+  color: var(--text-dim);
+  opacity: 0;
+}
+
+.live-header:hover .title-edit,
+.title-edit:focus-visible {
+  opacity: 1;
+}
+
+.title-edit:hover {
+  color: var(--text);
+}
+
+.session-menu {
+  position: fixed;
+  z-index: 26;
+  min-width: 120px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.session-menu button {
+  display: block;
+  width: 100%;
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  text-align: left;
+}
+
+.session-menu button:hover,
+.session-menu button:focus {
+  outline: none;
+  background: var(--accent);
+  color: var(--bg-deep);
+}
+
 .sess-shell {
   flex: none;
   font-family: Menlo, monospace;
@@ -1470,6 +1568,10 @@ button.restart-line[aria-disabled="true"] {
 
 .live-header .node-meta {
   flex: 1;
+}
+
+.sess-title ~ .node-meta {
+  flex: 1 1 auto;
 }
 
 /* Between a header and its terminal: at most three lines, then it scrolls. */

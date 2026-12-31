@@ -75,6 +75,7 @@ describe("new JSON shapes", () => {
       { op: "list_workspaces" },
       { op: "create_workspace", name: "w", folder: "/tmp" },
       { op: "set_done", id: "a", done: true },
+      { op: "set_title", id: "a", title: "PDF layout" },
       { op: "set_unsent", id: "a", unsent: true },
       { op: "set_tidy", workspace: "w", tidy: true },
       { op: "create", name: "n", agent: "shell", cwd: "/tmp", workspace: null, parent: null, position: null },

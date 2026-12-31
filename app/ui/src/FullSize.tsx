@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { AskedBar } from "./AskedBar";
 import { NeedsYouMark } from "./NeedsYouMark";
 import { BriefPanel } from "./BriefPanel";
@@ -15,6 +15,7 @@ import { InfoButton, type NodeActions } from "./SessionNode";
 import { sessionLabels, shownState } from "./sessions";
 import { StatusEye } from "./StatusEye";
 import { TerminalView } from "./TerminalView";
+import { keepForMenu, RenameContext, SessionTitle } from "./titles";
 import { NextButton } from "./WaitingList";
 
 /** The mini-map's size, and the margin inside it. */
@@ -70,6 +71,7 @@ export function FullSize({ workspace, sessions, session: s, live, perRow, liveSi
   const lead = ledBy(sessions, s);
   const restart = restartLine(sessions, s);
   const briefed = flow.nodes.find((n) => n.id === briefFor)?.data.session;
+  const { menu } = useContext(RenameContext);
   const [hovered, setHovered] = useState<string | null>(null);
   // From the cards there are: one that goes away sends no mouseleave.
   const hoveredName = hovered === null ? undefined : names.get(hovered);
@@ -83,11 +85,12 @@ export function FullSize({ workspace, sessions, session: s, live, perRow, liveSi
 
   return (
     <section className="fullsize" aria-label={`${s.name}, full size`} data-session-drop={s.id}>
-      <header className="full-header">
+      <header className="full-header" onMouseDown={keepForMenu} onContextMenu={(e) => menu(e, s.id, "full")}>
         <StatusEye state={shownState(s)} />
         <span className="full-path" title={s.agent_cwd ?? s.cwd}>
           {[workspace.name, parent?.name, s.name].filter(Boolean).join(" › ")}
         </span>
+        <SessionTitle session={s} place="full" />
         {s.orchestrator && <OrchestratorBadge />}
         <span className="node-meta">
           {l.agent} · {l.needsYou ? <NeedsYouMark session={s.id}>{l.state}</NeedsYouMark> : <span>{l.state}</span>}

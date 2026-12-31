@@ -261,6 +261,10 @@ impl RlyehClient {
         self.ok(&Request::SetDone { id: id.into(), done }).await
     }
 
+    pub async fn set_title(&self, id: &str, title: Option<String>) -> Result<(), ApiError> {
+        self.ok(&Request::SetTitle { id: id.into(), title }).await
+    }
+
     /// `number: None`: the plain-text question.
     pub async fn dismiss_question(&self, id: &str, number: Option<u64>) -> Result<(), ApiError> {
         self.ok(&Request::DismissQuestion { id: id.into(), number }).await

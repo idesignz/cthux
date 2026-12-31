@@ -112,6 +112,7 @@ async fn handle(svc: &Arc<Service>, req: Request, events: &mut Option<broadcast:
         },
         Request::SetPosition { id, position } => found(svc.set_position(&id, position), &id),
         Request::SetDone { id, done } => found(svc.set_done(&id, done), &id),
+        Request::SetTitle { id, title } => found(svc.set_title(&id, title.as_deref()), &id),
         Request::SetParent { id, parent } => match svc.set_parent(&id, parent.as_deref()) {
             Ok(()) => Response::Ok,
             Err(e) => bad_request(e),
@@ -356,6 +357,7 @@ pub(crate) async fn start_session(svc: &Arc<Service>, res: Reservation, new: New
         parent,
         position,
         done: false,
+        title: None,
         agent_cwd: None,
         activity: None,
         running: Some(agent),

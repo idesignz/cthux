@@ -1,5 +1,5 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { createContext, memo, useContext, useRef, useState, type MouseEvent } from "react";
+import { createContext, memo, useContext, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { AskedBar } from "./AskedBar";
 import { NeedsYouMark } from "./NeedsYouMark";
 import { BriefsContext } from "./BriefPanel";
@@ -17,6 +17,7 @@ import { sessionLabels, shownState } from "./sessions";
 import { CanvasEye } from "./StatusEye";
 import { SummonedContext } from "./summon";
 import { TerminalView } from "./TerminalView";
+import { EditableName, keepForMenu, RenameContext, TitleField, TitlesContext } from "./titles";
 import { InTurn } from "./turns";
 
 export type SessionFlowNode = Node<FlowNode["data"], "session">;
@@ -120,6 +121,7 @@ interface ViewProps {
 const NodeView = memo(function NodeView({ session: s, live, selected, info, brief, briefOpen, onBrief, lead, decides, restart, until, elsewhere, elsewhereName, elsewhereAll }: ViewProps) {
   const ctx = useContext(NodeActionsContext)!;
   const msgs = useContext(MessagesContext);
+  const { menu } = useContext(RenameContext);
   const l = sessionLabels(s);
   const summoned = useContext(SummonedContext).has(s.id);
   const cls = ["session-node", live ? "session-live" : "session-card", shownState(s), s.orchestrator && "orchestrator", selected && "selected", s.done && "done", summoned && "summoned"]
@@ -132,7 +134,7 @@ const NodeView = memo(function NodeView({ session: s, live, selected, info, brie
     pressedAt.current = { x: e.clientX, y: e.clientY };
     // ⓘ's click decides: with a terminal in use it selects nothing, and an
     // open brief that followed this press would then be closed by the click.
-    if (!(e.target instanceof Element && e.target.closest(".done-toggle, .msgs-toggle, .clash, .info-toggle, .pull, .orchestrator-toggle, button.restart-line, .asked-bar"))) ctx.select(s.id);
+    if (!(e.target instanceof Element && e.target.closest(".done-toggle, .msgs-toggle, .clash, .info-toggle, .pull, .orchestrator-toggle, button.restart-line, .asked-bar, .title-edit, .title-field"))) ctx.select(s.id);
   };
   // ⌘-click toggles; the release that ends a ⌘-drag does not.
   const onMetaClick = (e: MouseEvent) => {
@@ -167,12 +169,7 @@ const NodeView = memo(function NodeView({ session: s, live, selected, info, brie
     if (swallowing.current) swallow(e);
   };
 
-  const name = (
-    <>
-      <CanvasEye id={s.id} state={shownState(s)} />
-      <span className="node-name">{s.name}</span>
-    </>
-  );
+  const eye = <CanvasEye id={s.id} state={shownState(s)} />;
   const done = (
     <button
       type="button"
@@ -267,7 +264,6 @@ const NodeView = memo(function NodeView({ session: s, live, selected, info, brie
   );
 
   if (!live) {
-    const issue = brief && issueParts(brief);
     return (
       <div
         className={cls}
@@ -276,9 +272,11 @@ const NodeView = memo(function NodeView({ session: s, live, selected, info, brie
         onMouseDownCapture={onPress}
         onClick={onMetaClick}
         onDoubleClick={onCardDoubleClick}
+        onContextMenu={(e) => menu(e, s.id, "canvas")}
       >
         <div className="node-title">
-          {name}
+          {eye}
+          <span className="node-name">{s.name}</span>
           {infoButton}
           {openClose}
           {orchestratorSwitch}
@@ -289,13 +287,7 @@ const NodeView = memo(function NodeView({ session: s, live, selected, info, brie
           {clash}
           {history}
         </div>
-        {(issue || brief?.name || s.pulls.length > 0) && (
-          <div className="node-issue" title={brief?.issue?.title ?? brief?.name ?? undefined}>
-            <span className="node-issue-line">{issue?.line ?? brief?.name}</span>
-            {issue?.to && <span className="needs-you">{issue.to}</span>}
-            {pull}
-          </div>
-        )}
+        <CardTitle session={s} brief={brief} pull={pull} />
         {l.needsYou ? (
           <NeedsYouMark session={s.id} className="node-activity" skip>
             {activityOf(s, brief)}
@@ -311,8 +303,9 @@ const NodeView = memo(function NodeView({ session: s, live, selected, info, brie
   }
   return (
     <div className={cls} data-session-drop={s.id} onMouseDownCapture={onPress}>
-      <header className="live-header" title="Drag to move · ⌘-click to close" onClick={onMetaClick}>
-        {name}
+      <header className="live-header" title="Drag to move · ⌘-click to close" onClick={onMetaClick} onMouseDownCapture={keepForMenu} onContextMenu={(e) => menu(e, s.id, "canvas")}>
+        {eye}
+        <EditableName session={s} />
         {meta}
         {pull}
         {clash}
@@ -356,6 +349,30 @@ const NodeView = memo(function NodeView({ session: s, live, selected, info, brie
     </div>
   );
 });
+
+/** A card's line about its work: the issue's key, the user's words or else the brief's, and its pull request. */
+function CardTitle({ session: s, brief, pull }: { session: SessionInfo; brief: Brief | null; pull: ReactNode }) {
+  const { editing } = useContext(TitlesContext);
+  const issue = brief && issueParts(brief);
+  const key = brief?.issue?.key;
+  if (editing?.id === s.id && editing.place === "canvas") {
+    return (
+      <div className="node-issue">
+        {key && `${key} `}
+        <TitleField session={s} />
+      </div>
+    );
+  }
+  const own = s.title !== null && [key, s.title].filter(Boolean).join(" ");
+  if (!own && !issue && !brief?.name && s.pulls.length === 0) return null;
+  return (
+    <div className="node-issue" title={s.title ?? brief?.issue?.title ?? brief?.name ?? undefined}>
+      <span className="node-issue-line">{own || (issue?.line ?? brief?.name)}</span>
+      {issue?.to && <span className="needs-you">{issue.to}</span>}
+      {pull}
+    </div>
+  );
+}
 
 /** Takes the sessions itself: news of another one renders only the bar, not the node. */
 function NodeAskedBar({ session, focusTerminal }: { session: SessionInfo; focusTerminal: () => void }) {

@@ -80,6 +80,7 @@ mod tests {
             parent: None,
             position: None,
             done: false,
+            title: None,
             agent_cwd: None,
             activity: None,
             running: None,

@@ -31,6 +31,7 @@ import { hasRemark } from "./SignoffWork";
 import { noSessionText, StartDialog, UNREAD_MS, type Refusal } from "./StartDialog";
 import { SubIssueDialog } from "./SubIssueDialog";
 import { hasOpenSubs, leadOf, workerOn } from "./subIssues";
+import { RenameContext, TitlesContext, useTitles } from "./titles";
 import { UpdateBadge } from "./UpdateBadge";
 import { UpdateDialog } from "./UpdateDialog";
 import { WorkspaceDialog } from "./WorkspaceDialog";
@@ -802,6 +803,8 @@ export default function App() {
   };
 
   const askUpdate = () => setUpdating("asked");
+  const renameFailed = useCallback((what: string, why: string) => setLateError({ what, why }), []);
+  const { titles, rename, menu } = useTitles(sessions, briefs, [workspace?.id, full, grid, sidebarHidden].join("\n"), renameFailed);
   const newVersion = update?.available?.version ?? null;
 
   const term = useMemo(() => (options && engineReady ? { engine, options } : null), [options, engineReady, engine]);
@@ -813,6 +816,8 @@ export default function App() {
   return (
     <AppleContext value={apple}>
     <PanelContext value={panels}>
+    <TitlesContext value={titles}>
+    <RenameContext value={rename}>
     <div className={sidebarHidden ? "app sidebar-hidden" : "app"}>
       <WorkspaceSidebar
         workspaces={workspaces}
@@ -955,6 +960,7 @@ export default function App() {
           onLateError={(name, why) => setLateError({ what: `Couldn't create ${name}`, why })}
         />
       )}
+      {menu}
       {lateError && (
         <AlertDialog title={lateError.what} close="Close" unreadMs={UNREAD_MS} onClose={() => setLateError(null)}>
           <p className="error">{lateError.why}</p>
@@ -1093,6 +1099,8 @@ export default function App() {
       )}
       {drag.ghost}
     </div>
+    </RenameContext>
+    </TitlesContext>
     </PanelContext>
     </AppleContext>
   );

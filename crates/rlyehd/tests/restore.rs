@@ -185,11 +185,12 @@ fn reboot_restores_the_canvas() {
     drop(h);
     let c = create_in(&d, "c", Agent::Shell, Path::new("/tmp"), None, Some(&p.id));
     assert_eq!(d.ctl().request(&Request::SetDone { id: c.id.clone(), done: true }), Response::Ok);
+    assert_eq!(d.ctl().request(&Request::SetTitle { id: c.id.clone(), title: Some("My words".into()) }), Response::Ok);
     let saved = d.layout().scrollback_file(&p.id);
     wait_for("p's output to be saved", || std::fs::read(&saved).is_ok_and(|b| contains(&b, b"before-reboot")));
 
     let canvas = |l: Vec<SessionInfo>| {
-        l.into_iter().map(|s| (s.id, s.name, s.workspace, s.parent, s.position, s.done)).collect::<Vec<_>>()
+        l.into_iter().map(|s| (s.id, s.name, s.workspace, s.parent, s.position, s.done, s.title)).collect::<Vec<_>>()
     };
     let before = canvas(list(&d));
     assert_eq!(before.len(), 2);

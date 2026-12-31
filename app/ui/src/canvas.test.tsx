@@ -81,6 +81,7 @@ vi.mock("./bridge", () => ({
   createWorkspace: vi.fn(),
   setPosition: vi.fn(async () => {}),
   setDone: vi.fn(async () => {}),
+  setTitle: vi.fn(async () => {}),
   setUnsent: vi.fn(async () => {}),
   setParent: vi.fn(async () => {}),
   setTidy: vi.fn(async () => {}),
@@ -165,7 +166,7 @@ const sess = (id: string, over: Partial<SessionInfo> = {}): SessionInfo => ({
   agent_cwd: null,
   activity: null,
   running: null,
-  agent_session_cwd: null, created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [],
+  agent_session_cwd: null, created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, title: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [],
   ...over,
 });
 
@@ -3072,7 +3073,7 @@ describe("briefs", () => {
     // Before open/close, on cards and live headers.
     const names = (id: string) => within(nodeEl(id)!).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
     expect(names("landing")).toEqual(["Brief", "Open terminal", "Orchestrator", "✓"]);
-    expect(names("orders")).toEqual(["Brief", "Close terminal", "Orchestrator", "✓"]);
+    expect(names("orders")).toEqual(["Rename orders", "Brief", "Close terminal", "Orchestrator", "✓"]);
     tell({ session: "landing" });
     expect(info("landing")).toBeNull();
   });

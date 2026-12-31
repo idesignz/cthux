@@ -61,6 +61,8 @@ export const setPosition = (id: string, x: number, y: number) => invoke<void>("s
 
 /** Whether the session's prompt holds text that isn't sent. */
 export const setUnsent = (id: string, unsent: boolean) => invoke<void>("set_unsent", { id, unsent });
+/** The user's words for what the session is about; null: none any more. Rejects with a `CreateError`. */
+export const setTitle = (id: string, title: string | null) => invoke<void>("set_title", { id, title });
 export const setDone = (id: string, done: boolean) => invoke<void>("set_done", { id, done });
 
 /** Ticks off registered question `number` of session `id`, or, with null, its plain-text question. */
