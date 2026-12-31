@@ -2104,6 +2104,96 @@ button.restart-line[aria-disabled="true"] {
   opacity: 0.45;
 }
 
+/* Which sub-issues of a dropped issue start */
+
+.sub-issues-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(880px, calc(100vw - 48px));
+  overflow: hidden;
+}
+
+.sub-issues-dialog h2 {
+  margin-bottom: 6px;
+}
+
+.sub-issues-dialog p {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.sub-issues-dialog .more,
+.sub-facts,
+.sub-about {
+  color: var(--text-dim);
+}
+
+.sub-issues-dialog label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.sub-issues-dialog .sub-all {
+  align-self: flex-start;
+  margin: 10px 0 8px;
+  padding-left: 10px;
+}
+
+/* Only the list scrolls: where they go and the buttons stay in view. */
+.sub-list {
+  flex: 0 1 auto;
+  min-height: 60px;
+  margin: 0 0 12px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.sub-list li {
+  padding: 10px;
+}
+
+.sub-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.sub-list [role="status"] {
+  padding-left: 26px;
+  font-size: 12px;
+}
+
+.sub-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.sub-title,
+.sub-about {
+  display: block;
+}
+
+.sub-about.pending {
+  font-style: italic;
+}
+
+.sub-facts {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: 200px;
+  font-size: 12px;
+}
+
+.sub-issues-dialog .sub-one {
+  margin-right: auto;
+}
+
 /* Why an issue dropped on a session wasn't started */
 
 .start-dialog p {
