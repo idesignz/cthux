@@ -807,7 +807,7 @@ export default function App() {
   const term = useMemo(() => (options && engineReady ? { engine, options } : null), [options, engineReady, engine]);
   // A dialog has the keyboard.
   const choosing = workspaces.find((w) => w.id === choosingFor);
-  const active = !wsDialog && !lateError && !settingsOpen && !choosing && !updating && !refusal && !toRemove && !asked;
+  const active = !wsDialog && !lateError && !settingsOpen && !choosing && !updating && !picking && !refusal && !toRemove && !asked;
   const home = workspaces.find((w) => w.id === DEFAULT_WORKSPACE_ID)?.folder ?? workspace?.folder ?? "/";
 
   return (
@@ -1080,7 +1080,9 @@ export default function App() {
             stopPicking(picking.ws);
             showNew(lead, picking.onto !== null);
           }}
-          onLateError={onLateSession}
+          onLateError={(failed) =>
+            onLateSession(failed.map((f) => f.key).join(", "), failed.length === 1 ? failed[0]!.why : failed.map((f) => `${f.key}: ${f.why}`).join(" "))
+          }
           onOneSession={() => {
             stopPicking(picking.ws);
             startWhole(picking);

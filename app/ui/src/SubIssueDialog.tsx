@@ -2,6 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { IssueInfo, SessionInfo, SubIssueInfo, SubIssueList } from "./protocol";
 import { useFormDialog } from "./useFormDialog";
 
+interface Failure {
+  key: string;
+  why: string;
+}
+
 interface Props {
   issue: IssueInfo;
   list: SubIssueList;
@@ -15,8 +20,8 @@ interface Props {
   onChild: (issue: IssueInfo, lead: SessionInfo) => Promise<void>;
   /** All of them have started. Not called once the dialog is hidden. */
   onDone: (lead: SessionInfo) => void;
-  /** This issue couldn't be started after the dialog was hidden. */
-  onLateError: (key: string, why: string) => void;
+  /** Once at the end if the dialog is hidden by then: what couldn't be started. */
+  onLateError: (failed: Failure[]) => void;
   /** Rather one session that suggests how to split the issue. */
   onOneSession: () => void;
   onClose: () => void;
@@ -77,25 +82,27 @@ export function SubIssueDialog({ issue, list, lead: given, workerOn, onLead, onC
         at = await onLead(chosen.map((i) => i.key));
         setMade(at);
       } catch (x) {
-        if (hidden.current) onLateError(issue.key, whyOf(x));
+        if (hidden.current) onLateError([{ key: issue.key, why: whyOf(x) }]);
         setLeadError(whyOf(x));
         return setBusy(false);
       }
     }
-    let failed = false;
+    const failed: Failure[] = [];
     for (const i of chosen) {
       report(i.key, { state: "starting" });
       try {
         await onChild(i, at);
         report(i.key, { state: "started" });
       } catch (x) {
-        failed = true;
-        if (hidden.current) onLateError(i.key, whyOf(x));
-        report(i.key, { state: "failed", why: whyOf(x) });
+        const why = whyOf(x);
+        failed.push({ key: i.key, why });
+        report(i.key, { state: "failed", why });
       }
     }
     setBusy(false);
-    if (!failed && !hidden.current) onDone(at);
+    if (hidden.current) {
+      if (failed.length > 0) onLateError(failed);
+    } else if (failed.length === 0) onDone(at);
   }
 
   return (

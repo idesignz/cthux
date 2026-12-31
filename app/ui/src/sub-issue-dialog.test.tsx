@@ -201,6 +201,18 @@ describe("leaving", () => {
     expect(onOneSession).toHaveBeenCalledTimes(1);
   });
 
+  it("hidden_it_says_that_there_is_no_orchestrator", async () => {
+    vi.useFakeTimers();
+    const { unmount } = show();
+    pick(12);
+    fireEvent.click(start());
+    act(() => void vi.advanceTimersByTime(15_000));
+    fireEvent.click(button("Hide"));
+    unmount();
+    await leads[0]!.no("No room.");
+    expect(onLateError.mock.calls).toEqual([[[{ key: "#11", why: "No room." }]]]);
+  });
+
   it("hidden_it_goes_on", async () => {
     vi.useFakeTimers();
     const { unmount } = show();
@@ -212,8 +224,10 @@ describe("leaving", () => {
     unmount();
     await leads[0]!.yes();
     await kids[0]!.no("No room.");
-    expect(onLateError.mock.calls).toEqual([["#12", "No room."]]);
-    await kids[1]!.yes();
+    expect(onLateError).not.toHaveBeenCalled();
+    await kids[1]!.no("Too late.");
+    // Once, with all of them: a second one would take the place of the first.
+    expect(onLateError.mock.calls).toEqual([[[{ key: "#12", why: "No room." }, { key: "#14", why: "Too late." }]]]);
     expect(onDone).not.toHaveBeenCalled();
   });
 });
