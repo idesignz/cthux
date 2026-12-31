@@ -7,3 +7,12 @@ export function UpdateBadge({ version, onClick }: { version: string; onClick: ()
     </button>
   );
 }
+
+/** The version that runs, while there is no newer one. */
+export function VersionBadge({ version, onClick }: { version: string; onClick: () => void }) {
+  return (
+    <button type="button" className="version-badge" aria-label={`Version ${version}`} title="Open the settings" onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
+      {version}
+    </button>
+  );
+}

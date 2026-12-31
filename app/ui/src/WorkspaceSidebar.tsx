@@ -6,7 +6,7 @@ import { SanityMeter } from "./SanityMeter";
 import { SessionList } from "./SessionList";
 import type { Status } from "./sessions";
 import { SidebarIcon } from "./SidebarIcon";
-import { UpdateBadge } from "./UpdateBadge";
+import { UpdateBadge, VersionBadge } from "./UpdateBadge";
 import type { WaitingRow } from "./waiting";
 import { WaitingList } from "./WaitingList";
 
@@ -40,6 +40,8 @@ interface Props {
   onIssueSource: (workspace: string) => void;
   /** Changes when the Linear key has. */
   linearAt: number;
+  /** The version that runs; null: not known yet. */
+  version: string | null;
   /** A version there is to update to; null: none is known. */
   newVersion: string | null;
   onUpdate: () => void;
@@ -50,7 +52,7 @@ interface Props {
 }
 
 /** The left menu: what waits for you, every session, and the shown workspace's issues. */
-export function WorkspaceSidebar({ workspaces, sessions, selected, session, status, briefs, waiting, waitingKnown, switches, hasNext, onNext, onSelect, onAdd, onRemove, onGoTo, onShowSession, onIssuePress, onSettings, onIssueSource, linearAt, newVersion, onUpdate, hidden, onHide, hideRef }: Props) {
+export function WorkspaceSidebar({ workspaces, sessions, selected, session, status, briefs, waiting, waitingKnown, switches, hasNext, onNext, onSelect, onAdd, onRemove, onGoTo, onShowSession, onIssuePress, onSettings, onIssueSource, linearAt, version, newVersion, onUpdate, hidden, onHide, hideRef }: Props) {
   const shown = workspaces.find((w) => w.id === selected);
   return (
     // Not displayed, nothing in it can take the focus.
@@ -91,7 +93,11 @@ export function WorkspaceSidebar({ workspaces, sessions, selected, session, stat
         <button type="button" className="settings-button" title="Settings (⌘,)" onMouseDown={(e) => e.preventDefault()} onClick={onSettings}>
           <span aria-hidden="true">⚙</span> Settings
         </button>
-        {newVersion !== null && <UpdateBadge version={newVersion} onClick={onUpdate} />}
+        {newVersion !== null ? (
+          <UpdateBadge version={newVersion} onClick={onUpdate} />
+        ) : (
+          version !== null && <VersionBadge version={version} onClick={onSettings} />
+        )}
       </footer>
     </aside>
   );

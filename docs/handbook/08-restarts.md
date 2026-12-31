@@ -10,7 +10,7 @@ A small service in the background keeps track of your sessions. An update of cth
 
 cthux looks for a new version each time it starts, and once a day while it runs. <!-- claim: update.start, update.daily -->
 
-When there is one, a badge such as **Update 0.2.0** stands at the bottom of the left menu, next to **Settings**. With the left menu hidden, it stands in the bottom-left corner of the window. <!-- claim: update.badge --> cthux doesn't ask by itself: it waits until you click the badge. <!-- claim: update.quiet -->
+When there is one, a badge such as **Update 0.2.0** takes the place of your version at the bottom of the left menu, next to **Settings**. With the left menu hidden, it stands in the bottom-left corner of the window. <!-- claim: update.badge --> cthux doesn't ask by itself: it waits until you click the badge. <!-- claim: update.quiet -->
 
 1. Click the badge. cthux asks **Update cthux to 0.2.0? You have 0.1.0.**, says that your sessions keep running, and shows under **What's new** what the new version brings. <!-- claim: update.ask -->
 2. Click **Update**. The same dialog shows how far the download is, for example **Loading… 40%**, then **Installing…**, and cthux restarts without asking again. <!-- claim: update.install -->

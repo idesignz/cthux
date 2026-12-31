@@ -994,6 +994,20 @@ button.issue-fold:hover {
   background: var(--accent);
 }
 
+.version-badge {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.version-badge:hover {
+  color: var(--text);
+  background: var(--bg-raised);
+}
+
 .update-badge:focus-visible,
 .setting-button:focus-visible {
   outline: 2px solid var(--accent);

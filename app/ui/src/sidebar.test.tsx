@@ -129,6 +129,7 @@ const props = (over: Over = {}) => {
   onSettings: vi.fn(),
   onIssueSource: vi.fn<(workspace: string) => void>(),
   linearAt: 0,
+  version: null,
   newVersion: null,
   onUpdate: vi.fn(),
   onHide: vi.fn(),

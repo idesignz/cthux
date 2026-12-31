@@ -131,6 +131,49 @@ describe("the badge", () => {
   });
 });
 
+describe("the version badge", () => {
+  const version = () => screen.queryByRole("button", { name: "Version 0.1.0" });
+
+  it("gives_way_to_an_update_and_comes_back", async () => {
+    await renderApp();
+    expect(version()).toBeNull();
+    await act(async () => fake.send(IDLE));
+    expect(version()!.textContent).toBe("0.1.0");
+    expect(version()!.closest(".sidebar-footer")).not.toBeNull();
+    await send();
+    expect(version()).toBeNull();
+    expect(badge()).not.toBeNull();
+    await act(async () => fake.send(IDLE));
+    expect(version()).not.toBeNull();
+  });
+
+  it("opens_the_settings", async () => {
+    await renderApp();
+    await act(async () => fake.send(IDLE));
+    click("Version 0.1.0");
+    expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeNull();
+  });
+
+  it("takes_no_focus_from_a_terminal", async () => {
+    await renderApp();
+    await act(async () => fake.send(IDLE));
+    expect(fireEvent.mouseDown(version()!)).toBe(false);
+  });
+
+  it("is_there_in_a_build_that_does_not_update_itself", async () => {
+    await renderApp();
+    await act(async () => fake.send({ ...IDLE, supported: false }));
+    expect(version()).not.toBeNull();
+  });
+
+  it("is_not_in_the_main_area_with_the_left_menu_hidden", async () => {
+    localStorage.setItem("cthux.sidebar", "hidden");
+    await renderApp();
+    await act(async () => fake.send(IDLE));
+    expect(document.querySelector(".main .version-badge, .main .update-row")).toBeNull();
+  });
+});
+
 describe("the question", () => {
   it("later_has_the_focus_and_changes_nothing", async () => {
     await ask();
