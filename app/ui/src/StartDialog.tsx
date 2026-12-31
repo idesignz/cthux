@@ -8,6 +8,12 @@ import { hasUnsent } from "./unsent";
 /** Why a dropped issue wasn't started: the service's reason, or what went wrong. */
 export type Refusal = Blocked | { reason: "error"; message: string };
 
+type NoSession = Extract<Refusal, { reason: "already_on" | "not_open" | "error" }>;
+
+/** Why there is no new session for an issue. */
+export const noSessionText = (key: string, why: NoSession): string =>
+  why.reason === "already_on" ? `${why.name} is already working on ${why.issue.key}` : why.reason === "not_open" ? `${key} is already closed.` : why.message;
+
 interface Props {
   /** Null for a drop that was to make a session: then it's the issue that can't be started. */
   session: SessionInfo | null;
@@ -67,7 +73,7 @@ function contentOf({ session, worker, issue, why, onShowBrief, onOpenTerminal, o
     }
     case "already_on":
       return {
-        text: `${why.name} is already working on ${why.issue.key}`,
+        text: noSessionText(issue.key, why),
         close: "Cancel",
         others: [
           { label: "Show that session", onClick: onShowWorker, disabled: worker ? undefined : `${why.name} has ended.` },
@@ -92,7 +98,7 @@ function contentOf({ session, worker, issue, why, onShowBrief, onOpenTerminal, o
         other: { label: "Send anyway", onClick: onSendAnyway },
       };
     case "not_open":
-      return { text: `${issue.key} is already closed.` };
+      return { text: noSessionText(issue.key, why) };
     case "error":
       return { text: `Couldn't start ${issue.key}.`, more: why.message };
   }
