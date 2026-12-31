@@ -96,6 +96,11 @@ async fn set_done(state: State<'_, AppState>, id: String, done: bool) -> Result<
 }
 
 #[tauri::command]
+async fn set_title(state: State<'_, AppState>, id: String, title: Option<String>) -> Result<(), CreateError> {
+    state.client.set_title(&id, title).await
+}
+
+#[tauri::command]
 async fn dismiss_question(state: State<'_, AppState>, id: String, number: Option<u64>) -> Result<(), CreateError> {
     state.client.dismiss_question(&id, number).await
 }
@@ -546,6 +551,7 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>, client: Arc<RlyehClient>, 
             remove_workspace,
             set_position,
             set_done,
+            set_title,
             dismiss_question,
             answer_dialog,
             send_answer,

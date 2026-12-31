@@ -231,6 +231,8 @@ fn new_shapes() {
     assert!(serde_json::to_string(&Response::WorkspaceCreated { workspace: ws }).unwrap().contains(r#""type":"workspace_created""#));
     assert_eq!(serde_json::to_string(&Request::ListWorkspaces).unwrap(), r#"{"op":"list_workspaces"}"#);
     assert_eq!(serde_json::to_string(&Request::SetDone { id: "a".into(), done: true }).unwrap(), r#"{"op":"set_done","id":"a","done":true}"#);
+    assert_eq!(serde_json::to_string(&Request::SetTitle { id: "a".into(), title: Some("PDF".into()) }).unwrap(), r#"{"op":"set_title","id":"a","title":"PDF"}"#);
+    assert_eq!(serde_json::from_str::<Request>(r#"{"op":"set_title","id":"a"}"#).unwrap(), Request::SetTitle { id: "a".into(), title: None });
 }
 
 #[test]

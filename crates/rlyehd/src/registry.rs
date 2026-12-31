@@ -5,11 +5,12 @@
 //! Locking: the registry lock is only held briefly (including the small
 //! `store.json` write, so writes land in order) and never across an `.await`.
 
+use crate::agent::text::cut;
 use crate::agent::{adapter_for, initial_state, input_seen_outcome, AskedChange, HookOutcome, LaunchCtx};
 use crate::asked;
 use crate::authority::{self, is_below, Authority, Files, Node};
 use crate::brief_work::{turn_over, BriefWork, News, Start};
-use crate::briefs::BriefBook;
+use crate::briefs::{tidy, BriefBook};
 use crate::clashes::Radar;
 use crate::dialogs::Dialogs;
 use crate::end::{self, end_session};
@@ -49,6 +50,8 @@ pub const END_GRACE: Duration = Duration::from_secs(10);
 pub(crate) const WORKSPACE_GONE: &str = "The workspace was removed.";
 /// Why a session can't be an orchestrator; the app shows it as it is.
 pub(crate) const NOT_CLAUDE: &str = "Only a Claude session can be an orchestrator.";
+
+const MAX_TITLE_CHARS: usize = 80;
 
 /// How long making a session an orchestrator waits for what is being typed
 /// into it: longer than that can take.
@@ -909,6 +912,13 @@ impl Service {
         })
     }
 
+    /// Notes the user's words for what a session is about; false if there is
+    /// no such session.
+    pub fn set_title(&self, id: &str, title: Option<&str>) -> bool {
+        let title = title.and_then(tidy).map(|t| cut(&t, MAX_TITLE_CHARS));
+        self.edit(id, |s| s.title = title)
+    }
+
     /// Puts a session below `parent`, or below nobody. Its children stay with
     /// it. Saved and announced only when something changes. Err: why not.
     pub fn set_parent(&self, id: &str, parent: Option<&str>) -> Result<(), String> {
@@ -1550,6 +1560,7 @@ impl Service {
                     parent: saved.and_then(|s| s.parent.clone()),
                     position: saved.and_then(|s| s.position),
                     done: saved.is_some_and(|s| s.done),
+                    title: saved.and_then(|s| s.title.clone()),
                     agent_cwd: saved.and_then(|s| s.agent_cwd.clone()),
                     activity: saved.and_then(|s| s.activity.clone()),
                     running: saved.and_then(|s| s.running),
@@ -1803,6 +1814,7 @@ mod tests {
             parent: None,
             position: None,
             done: false,
+            title: None,
             agent_cwd: None,
             activity: None,
             running: None,

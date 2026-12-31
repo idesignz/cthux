@@ -1088,6 +1088,7 @@ mod tests {
             parent: parent.map(Into::into),
             position: None,
             done: false,
+            title: None,
             agent_cwd: None,
             activity: None,
             running: None,

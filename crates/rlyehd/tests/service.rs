@@ -431,7 +431,7 @@ fn create_list_and_event() {
         d.store(),
         serde_json::json!({"version": 4, "sessions": [{
             "id": s.id, "name": "s1", "agent": "shell", "cwd": "/tmp", "state": "idle", "agent_session_id": null,
-            "workspace": "default", "parent": null, "position": null, "done": false, "agent_cwd": null, "activity": null, "running": "shell", "agent_session_cwd": null, "created_at": s.created_at, "question": null, "orchestrator": false, "answers": false, "told": null, "prompted": null, "run": 0, "instructions": null, "named": [], "restarting": false, "old_run": null, "asked": [], "pulls": [], "waiting_since": null, "ended_at": null,
+            "workspace": "default", "parent": null, "position": null, "done": false, "title": null, "agent_cwd": null, "activity": null, "running": "shell", "agent_session_cwd": null, "created_at": s.created_at, "question": null, "orchestrator": false, "answers": false, "told": null, "prompted": null, "run": 0, "instructions": null, "named": [], "restarting": false, "old_run": null, "asked": [], "pulls": [], "waiting_since": null, "ended_at": null,
         }], "workspaces": [home_workspace_json()]})
     );
 }
@@ -822,6 +822,39 @@ fn set_position_and_done_broadcast_and_persist() {
     d.kill9();
     d.restart();
     assert_eq!(d.list(), vec![done]);
+}
+
+/// claim: titles.kept
+#[test]
+fn set_title_is_cleaned_broadcast_and_persisted() {
+    let mut d = Daemon::start();
+    let s = d.created("s1");
+    assert_eq!(s.title, None);
+    let mut sub = d.ctl();
+    sub.subscribe();
+    let title = |d: &Daemon, t: Option<&str>| d.request(&Request::SetTitle { id: s.id.clone(), title: t.map(Into::into) });
+    let mut says = |t: Option<&str>| {
+        let want = SessionInfo { title: t.map(Into::into), ..s.clone() };
+        assert_eq!(sub.event(), Event::SessionUpdated { session: want.clone() });
+        want
+    };
+    assert_eq!(title(&d, Some("  PDF\n layout\u{7}\u{202e} ")), Response::Ok);
+    says(Some("PDF layout"));
+    assert_eq!(title(&d, Some(&"ü".repeat(81))), Response::Ok);
+    says(Some(&format!("{}…", "ü".repeat(79))));
+    assert_eq!(title(&d, Some(" \n ")), Response::Ok);
+    says(None);
+    assert_eq!(title(&d, Some("VAT")), Response::Ok);
+    says(Some("VAT"));
+    assert_eq!(title(&d, None), Response::Ok);
+    says(None);
+    assert_eq!(title(&d, Some("My words")), Response::Ok);
+    let kept = says(Some("My words"));
+    assert_eq!(error_code(d.request(&Request::SetTitle { id: "nope".into(), title: None })), ErrorCode::BadRequest);
+
+    d.kill9();
+    d.restart();
+    assert_eq!(d.list(), vec![kept]);
 }
 
 fn set_parent(d: &Daemon, s: &SessionInfo, parent: Option<&SessionInfo>) -> Response {

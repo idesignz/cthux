@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { loadFold, saveFold, SESSIONS_FOLD, workspaceFold } from "./folds";
 import { OrchestratorMark } from "./OrchestratorBadge";
 import { DEFAULT_WORKSPACE_ID, runningAgent, type SessionInfo, type WorkspaceInfo } from "./protocol";
@@ -6,6 +6,7 @@ import { SectionFold } from "./SectionFold";
 import { AGENT_WORDS, shownState, STATE_WORDS } from "./sessions";
 import { sessionRows, treeLines } from "./sessionTree";
 import { StatusEye } from "./StatusEye";
+import { RenameContext, SessionTitle, TitlesContext } from "./titles";
 import { counts } from "./workspaces";
 
 /** Deeper children stand no further in, or no room is left for their names. */
@@ -122,24 +123,17 @@ function Rows({ workspace, sessions, selected, onGoTo }: { workspace: string; se
 /** `lines`: a tree line per level the row is indented, and whether it runs on below. */
 function Row({ session: s, lines, selected, onGoTo }: { session: SessionInfo; lines: boolean[]; selected: boolean; onGoTo: (id: string) => void }) {
   const ref = useRef<HTMLButtonElement>(null);
+  const titles = useContext(TitlesContext);
+  const { menu } = useContext(RenameContext);
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView?.({ block: "nearest" });
   }, [selected]);
   const state = shownState(s);
   const agent = runningAgent(s);
   const look = ["sess", s.done && "done", state === "needs_you" && "needs-you"].filter(Boolean).join(" ");
-  return (
-    <button
-      ref={ref}
-      type="button"
-      className={look}
-      aria-current={selected ? "true" : undefined}
-      aria-label={`${s.orchestrator ? "Orchestrator " : ""}${s.name} ${STATE_WORDS[state]}`}
-      title={`${s.name}\n${AGENT_WORDS[agent]}\n${s.agent_cwd ?? s.cwd}`}
-      style={{ paddingLeft: EYE_LEFT + INDENT * lines.length }}
-      onMouseDown={keepFocus}
-      onClick={() => onGoTo(s.id)}
-    >
+  const style = { paddingLeft: EYE_LEFT + INDENT * lines.length };
+  const row = (
+    <>
       {lines.map((on, i) => (
         <span
           key={i}
@@ -156,7 +150,33 @@ function Row({ session: s, lines, selected, onGoTo }: { session: SessionInfo; li
         </span>
       )}
       <span className="sess-name">{s.name}</span>
+      <SessionTitle session={s} place="list" />
       <span className="sess-state">{STATE_WORDS[state]}</span>
+    </>
+  );
+  // A text field can't be in a button.
+  if (titles.editing?.id === s.id && titles.editing.place === "list") {
+    return (
+      <div className={`${look} editing`} style={style}>
+        {row}
+      </div>
+    );
+  }
+  const title = titles.of(s);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={look}
+      aria-current={selected ? "true" : undefined}
+      aria-label={`${s.orchestrator ? "Orchestrator " : ""}${s.name} ${STATE_WORDS[state]}`}
+      title={`${s.name}${title === null ? "" : `\n${title}`}\n${AGENT_WORDS[agent]}\n${s.agent_cwd ?? s.cwd}`}
+      style={style}
+      onMouseDown={keepFocus}
+      onClick={() => onGoTo(s.id)}
+      onContextMenu={(e) => menu(e, s.id, "list")}
+    >
+      {row}
     </button>
   );
 }

@@ -12,6 +12,7 @@ import type { SessionInfo, WorkspaceInfo } from "./protocol";
 import { InfoButton, type NodeActions } from "./SessionNode";
 import { sessionLabels, shownState } from "./sessions";
 import { sessionRows } from "./sessionTree";
+import { RenameContext, SessionTitle } from "./titles";
 import { StatusEye } from "./StatusEye";
 import { TerminalView } from "./TerminalView";
 import { InTurn } from "./turns";
@@ -216,11 +217,12 @@ interface TileProps {
 const Tile = memo(function Tile({ session: s, color, ledBy, selected, active, near, info, briefOpen, focusRequest, term, onBrief, onSelect, onFocus, onFull, onAppAction }: TileProps) {
   // Once connected it stays so, or scrolling would make its program redraw each time.
   const [connected, setConnected] = useState(false);
+  const { menu } = useContext(RenameContext);
   if ((near || selected) && !connected) setConnected(true);
   const l = sessionLabels(s);
   const cls = ["session-node session-live grid-tile", shownState(s), s.orchestrator && "orchestrator", selected && "selected", s.done && "done"].filter(Boolean).join(" ");
   const onPress = (e: MouseEvent) => {
-    if (e.target instanceof Element && e.target.closest(".info-toggle, .term-toggle, .asked-bar")) return;
+    if (e.target instanceof Element && e.target.closest(".info-toggle, .term-toggle, .asked-bar, .title-field")) return;
     if (onTerminal(e)) onSelect(s.id);
     else onFocus(s.id);
   };
@@ -228,6 +230,7 @@ const Tile = memo(function Tile({ session: s, color, ledBy, selected, active, ne
     <div className={cls} role="group" aria-label={s.name} data-session-drop={s.id} style={color ? ({ "--lead": color } as CSSProperties) : undefined} onMouseDownCapture={onPress}>
       <header
         className="live-header"
+        onContextMenu={(e) => menu(e, s.id, "grid")}
         title={[s.agent_cwd ?? s.cwd, ledBy !== null && `Led by ${ledBy}`, "Double-click for full-size"].filter(Boolean).join("\n")}
         // The keyboard stays in the terminal.
         onMouseDown={(e) => e.preventDefault()}
@@ -237,6 +240,7 @@ const Tile = memo(function Tile({ session: s, color, ledBy, selected, active, ne
       >
         <StatusEye state={shownState(s)} />
         <span className="node-name">{s.name}</span>
+        <SessionTitle session={s} place="grid" />
         {s.orchestrator && <OrchestratorBadge short />}
         <span className="node-meta">
           {l.agent} · {l.needsYou ? <NeedsYouMark session={s.id}>{l.state}</NeedsYouMark> : <span>{l.state}</span>}

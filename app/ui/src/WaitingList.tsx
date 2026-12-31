@@ -5,6 +5,7 @@ import type { SessionInfo } from "./protocol";
 import { SectionFold } from "./SectionFold";
 import { waitedFor, waitingCount, waitingGroups, type WaitingGroup, type WaitingRow } from "./waiting";
 import { AnsweredButton, byKey, DIM_WORDS, keepFocus, pressOnce, useRowFocus } from "./WaitingParts";
+import { SessionTitle } from "./titles";
 
 const TICK_MS = 30_000;
 
@@ -77,7 +78,10 @@ function Groups({ groups, now }: { groups: WaitingGroup[]; now: number }) {
     <ul className="wait-groups">
       {groups.map((g) => (
         <li key={g.session.id}>
-          <span className="wait-name">{g.session.name}</span>
+          <span className="wait-name">
+            {g.session.name}
+            <SessionTitle session={g.session} />
+          </span>
           <ul className="wait-list">
             {g.rows.map((r) => (
               <Row key={r.key} row={r} now={now} />

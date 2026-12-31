@@ -1,5 +1,7 @@
 import { capture } from "../support/capture.ts";
+import { Project, type Issue } from "../support/issues.ts";
 import { panelOf } from "../support/orchestrators.ts";
+import type { Locator } from "@playwright/test";
 import { expect, test, type ClaudePlayer, type Cthux } from "../support/test.ts";
 
 type Claudes = (name: string) => ClaudePlayer;
@@ -106,6 +108,131 @@ test("the canvas says it, too [canvas.states]", async ({ cthux, claude }) => {
     await expect(cthux.card(name)).toBeInViewport({ ratio: 1 });
     await expect(cthux.card(name).locator(".node-meta")).toHaveText(`Claude · ${state}`);
   }
+});
+
+const PDF: Issue = { n: 12, title: "Export invoices as PDF" };
+const VAT: Issue = { n: 14, title: "Show the VAT per line" };
+const MAIL: Issue = { n: 15, title: "Send reminders by mail" };
+
+const title = (within: Locator) => within.locator(".sess-title");
+const field = (cthux: Cthux, name: string) => cthux.page.getByRole("textbox", { name: `Title of ${name}` });
+const choose = (cthux: Cthux) => cthux.page.getByRole("menuitem", { name: "Rename…" }).click();
+const header = (cthux: Cthux, name: string) => cthux.card(name).locator(".live-header");
+
+/** The workspace Website with a session on each issue. */
+async function onIssues(cthux: Cthux, claude: Claudes, issues: Issue[]) {
+  const project = await Project.open(cthux, issues);
+  for (const { n, title: about } of issues) {
+    await project.session(`website-${n}`);
+    await claude(`website-${n}`).works(`work on #${n}`);
+    await expect(title(cthux.row(`website-${n}`))).toHaveText(about);
+  }
+}
+
+test("what a session is about [titles.automatic, titles.places, titles.hover]", async ({ cthux, claude }) => {
+  await onIssues(cthux, claude, [PDF, VAT, MAIL]);
+  const long = title(cthux.row("website-12"));
+  await expect(long).toHaveAttribute("title", PDF.title);
+  expect(await long.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  // The name and the state are never what is cut off.
+  for (const part of [".sess-name", ".sess-state"]) expect(await cthux.row("website-12").locator(part).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  await claude("website-12").asks("A4 or Letter?", ["A4", "Letter"]);
+  await expect(waiting(cthux).locator(".wait-name")).toHaveText(`website-12${PDF.title}`);
+  await claude("website-12").works("A4");
+  await expect(waiting(cthux).locator(".wait-name")).toHaveCount(0);
+
+  await cthux.row("website-14").click();
+  await expect(title(header(cthux, "website-14"))).toHaveText(VAT.title);
+  await cthux.page.keyboard.press("Meta+Enter");
+  await expect(title(cthux.page.locator(".full-header"))).toHaveText(VAT.title);
+  await cthux.page.keyboard.press("Meta+Enter");
+  await cthux.page.getByRole("button", { name: "Grid", exact: true }).click();
+  await expect(title(cthux.page.locator(".grid-tile"))).toHaveText([PDF.title, VAT.title, MAIL.title]);
+  await cthux.page.getByRole("button", { name: "Back to canvas" }).click();
+
+  await cthux.invoke("set_title", { id: await idOf(cthux, "website-14"), title: "Tax, ask Kim" });
+  await expect(title(cthux.row("website-14"))).toHaveText("Tax, ask Kim");
+  await cthux.page.mouse.move(700, 700);
+  await capture(cthux.page.getByRole("navigation", { name: "Workspaces and sessions" }), "session-titles");
+});
+
+const idOf = async (cthux: Cthux, name: string) => (await cthux.invoke<{ id: string; name: string }[]>("list_sessions")).find((s) => s.name === name)!.id;
+
+test("Rename by right-click [titles.menu, titles.save, titles.cancel, titles.clear, titles.name-stays]", async ({ cthux, claude }) => {
+  await onIssues(cthux, claude, [PDF]);
+  const row = cthux.row("website-12");
+  const card = cthux.card("website-12").locator(".node-issue");
+  const keys = cthux.page.keyboard;
+
+  await row.click({ button: "right" });
+  await choose(cthux);
+  await expect(field(cthux, "website-12")).toHaveValue(PDF.title);
+  await keys.type("Invoices");
+  await keys.press("Enter");
+  await expect(title(row)).toHaveText("Invoices");
+  await expect(card).toHaveText("#12 Invoices");
+  await expect(row.locator(".sess-name")).toHaveText("website-12");
+
+  await cthux.card("website-12").click({ button: "right" });
+  await choose(cthux);
+  await keys.type("Something else");
+  await keys.press("Escape");
+  await expect(field(cthux, "website-12")).toHaveCount(0);
+  await expect(card).toHaveText("#12 Invoices");
+
+  await cthux.card("website-12").click({ button: "right" });
+  await choose(cthux);
+  await keys.press("Backspace");
+  await keys.press("Enter");
+  await expect(card).toHaveText(`#12 ${PDF.title}`);
+  await expect(title(row)).toHaveText(PDF.title);
+
+  await row.click();
+  for (const [bar, go] of [[header(cthux, "website-12"), "Meta+Enter"], [cthux.page.locator(".full-header"), "Meta+Enter"]] as const) {
+    await bar.locator(".node-meta").click({ button: "right" });
+    await choose(cthux);
+    await expect(bar.getByRole("textbox")).toBeFocused();
+    await keys.press("Escape");
+    await keys.press(go);
+  }
+  await cthux.page.getByRole("button", { name: "Grid", exact: true }).click();
+  await cthux.page.locator(".grid-tile .live-header .node-meta").click({ button: "right" });
+  await choose(cthux);
+  await keys.type("From the grid");
+  await keys.press("Enter");
+  await expect(title(cthux.page.locator(".grid-tile"))).toHaveText("From the grid");
+});
+
+test("Rename above a terminal [titles.double-click, titles.pencil]", async ({ cthux }) => {
+  await create(cthux, "build", "shell");
+  await cthux.row("build").click();
+  await typesInto(cthux, "build");
+  const bar = header(cthux, "build");
+  await bar.getByText("build", { exact: true }).dblclick();
+  await expect(field(cthux, "build")).toBeFocused();
+  // The mouse in the field doesn't give the keyboard to the terminal.
+  await field(cthux, "build").click();
+  await cthux.page.keyboard.type("Nightly build");
+  await cthux.page.keyboard.press("Enter");
+  await expect(title(bar)).toHaveText("Nightly build");
+  await typesInto(cthux, "build");
+
+  await bar.locator(".node-meta").click({ button: "right" });
+  await cthux.page.keyboard.press("Escape");
+  await typesInto(cthux, "build");
+
+  await bar.hover();
+  const pencil = bar.getByRole("button", { name: "Rename build" });
+  await expect(pencil).toHaveText("✎");
+  await expect(pencil).toHaveCSS("opacity", "1");
+  await pencil.click();
+  await expect(field(cthux, "build")).toHaveValue("Nightly build");
+  await cthux.page.keyboard.type("Release build");
+  // A click into the terminal saves, too.
+  await cthux.card("build").locator(".live-body").click();
+  await expect(title(bar)).toHaveText("Release build");
+  await typesInto(cthux, "build");
 });
 
 test("a click opens the terminal [sessions.jump]", async ({ cthux }) => {

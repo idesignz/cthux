@@ -27,6 +27,8 @@ pub struct StoredSession {
     #[serde(default)]
     pub done: bool,
     #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
     pub agent_cwd: Option<PathBuf>,
     #[serde(default)]
     pub activity: Option<String>,
@@ -96,6 +98,7 @@ impl From<&SessionInfo> for StoredSession {
             parent: s.parent.clone(),
             position: s.position,
             done: s.done,
+            title: s.title.clone(),
             agent_cwd: s.agent_cwd.clone(),
             activity: s.activity.clone(),
             running: s.running,
@@ -159,6 +162,7 @@ impl StoredSession {
             parent: self.parent.clone(),
             position: self.position,
             done: self.done,
+            title: self.title.clone(),
             agent_cwd: self.agent_cwd.clone(),
             activity: self.activity.clone(),
             running: self.running,
@@ -479,6 +483,7 @@ mod tests {
                 parent: None,
                 position: Some(Pos { x: 1, y: -2 }),
                 done: false,
+                title: None,
                 agent_cwd: None,
                 activity: None,
                 running: None,
@@ -512,7 +517,7 @@ mod tests {
             v,
             serde_json::json!({"version": 4, "sessions": [{"id": "ab12cd34", "name": "s1", "agent": "claude", "cwd": "/tmp",
                 "state": "needs_you", "agent_session_id": "uuid", "workspace": null, "parent": null,
-                "position": {"x": 1, "y": -2}, "done": false, "agent_cwd": null, "activity": null, "running": null,
+                "position": {"x": 1, "y": -2}, "done": false, "title": null, "agent_cwd": null, "activity": null, "running": null,
                 "agent_session_cwd": "/w", "created_at": 1699999999000u64,
                 "question": {"line": "Which?", "text": "Which?\nA or B."}, "orchestrator": true, "answers": false,
                 "told": {"orchestrator": false, "answers": false, "by": "cd34", "by_name": "lead", "by_decides": false, "instructions": "0a1b2c3d"}, "prompted": false, "run": 2, "instructions": "Ask me.", "named": ["lead"], "restarting": true,

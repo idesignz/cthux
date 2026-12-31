@@ -31,6 +31,7 @@ vi.mock("./bridge", () => ({
   createWorkspace: vi.fn(),
   setPosition: vi.fn(async () => {}),
   setDone: vi.fn(async () => {}),
+  setTitle: vi.fn(async () => {}),
   setUnsent: vi.fn(async () => {}),
   setTidy: vi.fn(async () => {}),
   completePath: vi.fn(),
@@ -104,7 +105,7 @@ const HOME: WorkspaceInfo = { id: "default", name: "Home", folder: "/h", tidy: f
 const TWO: WorkspaceInfo = { id: "w2", name: "Two", folder: "/w2", tidy: false };
 const sess = (id: string, over: Partial<SessionInfo> = {}): SessionInfo => ({
   id, name: id, agent: "claude", cwd: "/w", state: "idle", socket: `/s/${id}`, agent_session_id: null, workspace: "default", parent: null,
-  position: { x: 0, y: 0 }, done: false, agent_cwd: null, activity: null, running: null, agent_session_cwd: null, created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [], ...over,
+  position: { x: 0, y: 0 }, done: false, agent_cwd: null, activity: null, running: null, agent_session_cwd: null, created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, title: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [], ...over,
 });
 const LONG = "Checkout page: disable Next while the price is being recalculated";
 const issue = (n: number, title: string): IssueInfo => ({ key: `#${n}`, title, url: `https://t.example/${n}`, parent: null, subs: null, updated_at: "2026-12-01T00:00:00Z" });

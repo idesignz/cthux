@@ -20,6 +20,21 @@ The amber number next to a workspace says how many of its sessions need you. <!-
 
 Click the arrow in front of a workspace to hide its sessions. The number stays, and cthux remembers what you have hidden. <!-- claim: sessions.fold, sessions.badge-folded -->
 
+## See what each one is about
+
+Next to the name of a session stands a title: what its [issue](06-issues.md) or its task is about. You see it in the left menu, above its terminal and under **Waiting for you**. <!-- claim: titles.automatic, titles.places --> Point at a title that is cut off to read all of it. <!-- claim: titles.hover -->
+
+![The left menu with three sessions named for their issues, each with its title after the name; the second one has a title of the user's own](images/session-titles.png)
+
+To write your own: <!-- no claim -->
+
+1. Right-click the session in the left menu, its card, or the bar above its terminal, and choose **Rename…**. <!-- claim: titles.menu --> On the canvas you can also double-click the name above a terminal, or click **✎** next to it. <!-- claim: titles.double-click, titles.pencil -->
+2. Type the title and press ↩. <!-- claim: titles.save --> Esc leaves it as it was. <!-- claim: titles.cancel -->
+
+Delete all of the text to get the automatic title back. <!-- claim: titles.clear -->
+
+Your title stays when cthux restarts. <!-- claim: titles.kept --> The name of the session stays, too: other sessions send their messages to it. <!-- claim: titles.name-stays -->
+
 ## Go to a session
 
 Click a session in the left menu. Its terminal opens, and you can type right away. <!-- claim: sessions.jump -->

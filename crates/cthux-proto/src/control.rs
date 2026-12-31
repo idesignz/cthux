@@ -195,6 +195,9 @@ pub struct SessionInfo {
     pub position: Option<Pos>,
     #[serde(default)]
     pub done: bool,
+    /// The user's own words for what it is about. `None`: they gave none.
+    #[serde(default)]
+    pub title: Option<String>,
     #[serde(default)]
     pub agent_cwd: Option<PathBuf>,
     #[serde(default)]
@@ -312,6 +315,13 @@ pub enum Request {
     RemoveWorkspace { id: String },
     SetPosition { id: String, position: Pos },
     SetDone { id: String, done: bool },
+    /// The user's words for what session `id` is about, beside its name,
+    /// which stays; none, or blank: they have none any more.
+    SetTitle {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+    },
     /// Put session `id` below `parent`, a session of the same workspace that
     /// isn't below it, instead of where it is; none: below nobody.
     SetParent {

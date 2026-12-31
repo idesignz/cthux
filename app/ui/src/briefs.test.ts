@@ -5,7 +5,7 @@ import { normalizeBrief, type AskedStage, type BriefInfo, type IssueRef, type Se
 const issue = (key: string, title = `Title of ${key}`): IssueRef => ({ key, title, url: `https://x/${key.slice(1)}`, open: true });
 const sess = (id: string, p: Partial<SessionInfo> = {}): SessionInfo => ({
   id, name: `n-${id}`, agent: "claude", cwd: "/w", state: "idle", socket: `/s/${id}`, agent_session_id: null, workspace: null,
-  parent: null, position: null, done: false, agent_cwd: null, activity: null, running: null, agent_session_cwd: null, created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [], ...p,
+  parent: null, position: null, done: false, agent_cwd: null, activity: null, running: null, agent_session_cwd: null, created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, title: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [], ...p,
 });
 const brief = (session: string, p: Partial<BriefInfo> = {}) => normalizeBrief({ session, ...p });
 const map = (...bs: ReturnType<typeof brief>[]): Briefs => new Map(bs.map((b) => [b.session, b]));

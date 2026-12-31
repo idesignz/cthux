@@ -348,7 +348,7 @@ describe("the question", () => {
 describe("what an update would lose", () => {
   const session = (id: string, p: Partial<SessionInfo>): SessionInfo => ({
     id, name: id, agent: "claude", cwd: "/h", state: "needs_you", socket: `/s/${id}`, agent_session_id: null, workspace: "default",
-    parent: null, position: null, done: false, agent_cwd: null, activity: null, running: null, agent_session_cwd: null, created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [], ...p,
+    parent: null, position: null, done: false, agent_cwd: null, activity: null, running: null, agent_session_cwd: null, created_at: null, question: null, orchestrator: false, answers: true, told: null, prompted: null, run: 0, instructions: null, instructions_hash: null, title: null, asked: [], waiting_since: null, dialog: 0, clashes: [], notice: false, dialogs: 0, dialogs_in_terminal: 0, dialogs_background: 0, pulls: [], ...p,
   });
   const asked = (number: number, steps: string[] = []): AskedQuestion => ({ number, text: "Is it blue?", steps, about: null, about_name: null, at: 1, stage: "open", context: null });
   const emit = (ev: Event) => act(async () => fake.emit(ev));

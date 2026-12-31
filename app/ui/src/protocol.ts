@@ -178,6 +178,8 @@ export interface SessionInfo {
   done: boolean;
   agent_cwd: string | null;
   activity: string | null;
+  /** The user's own words for what it is about; null: none (see `titleOf`). */
+  title: string | null;
   /** The agent running now where it differs from `agent`; null if rlyehd leaves it out. */
   running: Agent | null;
   /** The folder the agent session started in: it resumes there; null if unknown. */
@@ -254,6 +256,7 @@ export function normalizeSession(s: Partial<SessionInfo> & Pick<SessionInfo, "id
     done: s.done ?? false,
     agent_cwd: s.agent_cwd ?? null,
     activity: s.activity ?? null,
+    title: s.title ?? null,
     running: s.running ?? null,
     agent_session_cwd: s.agent_session_cwd ?? null,
     created_at: s.created_at ?? null,
@@ -452,6 +455,7 @@ export type Request =
   | { op: "remove_workspace"; id: string }
   | { op: "set_position"; id: string; position: Pos }
   | { op: "set_done"; id: string; done: boolean }
+  | { op: "set_title"; id: string; title?: string | null }
   | { op: "set_unsent"; id: string; unsent: boolean }
   | { op: "set_parent"; id: string; parent?: string | null }
   | { op: "set_orchestrator"; id: string; on: boolean; answers?: boolean; instructions?: string | null }

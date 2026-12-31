@@ -550,10 +550,12 @@ async fn client_creates_workspaces_and_tree_sessions() {
 
     client.set_position(&child.id, Pos { x: -5, y: 7 }).await.unwrap();
     client.set_done(&child.id, true).await.unwrap();
+    client.set_title(&child.id, Some("My words".into())).await.unwrap();
     let listed = client.list().await.unwrap();
     let got = listed.iter().find(|s| s.id == child.id).unwrap();
     assert_eq!(got.position, Some(Pos { x: -5, y: 7 }));
     assert!(got.done);
+    assert_eq!(got.title.as_deref(), Some("My words"));
 
     client.set_parent(&child.id, None).await.unwrap();
     let parent = |l: Vec<SessionInfo>| l.into_iter().find(|s| s.id == child.id).unwrap().parent;
