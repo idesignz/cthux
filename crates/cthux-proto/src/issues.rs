@@ -131,6 +131,31 @@ pub struct IssueList {
     pub problem: Option<IssueProblem>,
 }
 
+/// An open sub-issue to choose from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubIssueInfo {
+    pub issue: IssueInfo,
+    /// The first sentence of its text, for as long as there is no brief.
+    #[serde(default)]
+    pub start: Option<String>,
+    /// What it is about, as in a session's brief.
+    #[serde(default)]
+    pub about: Option<String>,
+    /// That is on its way: an `Event::SubBrief` follows.
+    #[serde(default)]
+    pub writing: bool,
+}
+
+/// The open sub-issues of an issue, in the tracker's order.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubIssueList {
+    #[serde(default)]
+    pub issues: Vec<SubIssueInfo>,
+    /// How many more are in another repository or team.
+    #[serde(default)]
+    pub elsewhere: u32,
+}
+
 /// An open question the agent put to the user.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Question {

@@ -122,6 +122,34 @@ impl Lab {
         std::fs::rename(self.path("gh/new"), self.path(&format!("gh/{}.json", i.n))).unwrap();
     }
 
+    /// The sub-issues of issue `n`.
+    fn subs(&self, n: u32, subs: &[&Issue]) {
+        let nodes: Vec<Value> = subs
+            .iter()
+            .map(|i| {
+                json!({
+                    "number": i.n, "title": i.title, "url": format!("https://github.com/o/r/issues/{}", i.n),
+                    "state": if i.open { "OPEN" } else { "CLOSED" }, "body": i.body, "updatedAt": "2026-12-01T10:00:00Z",
+                    "parent": { "number": n }, "repository": { "nameWithOwner": "o/r" },
+                    "subIssuesSummary": { "completed": i.subs.0, "total": i.subs.1 },
+                })
+            })
+            .collect();
+        let v = json!({ "data": { "repository": { "issue": { "repository": { "nameWithOwner": "o/r" }, "subIssues": { "nodes": nodes } } } } });
+        std::fs::write(self.path(&format!("gh/subs-{n}.json")), v.to_string()).unwrap();
+    }
+
+    fn list_subs(&self, key: &str) -> SubIssueList {
+        match self.d.ctl().request(&Request::ListSubIssues { workspace: self.shop.id.clone(), key: key.into() }) {
+            Response::SubIssues { list } => list,
+            r => panic!("list sub-issues: {r:?}"),
+        }
+    }
+
+    fn drop_sub_briefs(&self) {
+        self.ok(Request::DropSubBriefs { workspace: self.shop.id.clone() });
+    }
+
     fn create(&self, name: &str, agent: Agent, workspace: Option<&str>, parent: Option<&str>) -> SessionInfo {
         let req = Request::Create {
             name: name.into(),
@@ -2442,6 +2470,130 @@ fn a_writer_that_fails_shows() {
     lab.ok(Request::RefreshBrief { id: id.clone() });
     let b = lab.brief_when(&id, "Claude to be missing", |b| b.failed);
     assert_eq!(b.about.as_deref(), Some("Haiku about."));
+}
+
+// ---- sub-issues ----
+
+/// The next `Event::SubBrief`: the key, and what it says.
+fn sub_brief(sub: &mut Ctl) -> (String, Option<String>) {
+    let deadline = Instant::now() + T;
+    loop {
+        if let Event::SubBrief { key, about, .. } = sub.event_by(deadline).expect("no brief of a sub-issue") {
+            return (key, about);
+        }
+    }
+}
+
+/// Key, brief, and whether one is on its way.
+fn told(l: &SubIssueList) -> Vec<(&str, Option<&str>, bool)> {
+    l.issues.iter().map(|s| (s.issue.key.as_str(), s.about.as_deref(), s.writing)).collect()
+}
+
+fn some(key: &str, about: &str) -> (String, Option<String>) {
+    (key.into(), Some(about.into()))
+}
+
+#[test]
+fn sub_issues_come_at_once_and_their_briefs_later() {
+    let lab = Lab::start();
+    lab.subs(811, &[&ORDERS, &Issue { open: false, ..HERO }, &TYPES]);
+    lab.touch("apple-hang");
+    let mut sub = lab.subscribe();
+    let l = lab.list_subs("#811");
+    assert_eq!(told(&l), [("#803", None, true), ("#804", None, true)]);
+    assert_eq!(l.issues[0].start.as_deref(), Some("The orders in the admin."));
+    lab.remove("apple-hang");
+    assert_eq!(sub_brief(&mut sub), some("#803", "Apple about."));
+    assert_eq!(sub_brief(&mut sub), some("#804", "Apple about."));
+    assert_eq!(lab.read("material"), "Customer types\n\nWhat a customer can be.");
+    // Known by now.
+    assert_eq!(told(&lab.list_subs("#811")), [("#803", Some("Apple about."), false), ("#804", Some("Apple about."), false)]);
+    std::thread::sleep(A_WHILE);
+    assert_eq!(lab.lines("apple-calls").len(), 2);
+}
+
+#[test]
+fn a_changed_sub_issue_or_another_writer_gets_a_new_brief() {
+    let lab = Lab::start();
+    let mut sub = lab.subscribe();
+    lab.subs(811, &[&ORDERS]);
+    lab.list_subs("#811");
+    sub_brief(&mut sub);
+    lab.subs(811, &[&Issue { body: "Another text.", ..ORDERS }]);
+    assert_eq!(told(&lab.list_subs("#811")), [("#803", None, true)]);
+    sub_brief(&mut sub);
+    lab.ok(Request::SetBriefWriter { writer: BriefWriter::Claude });
+    assert_eq!(told(&lab.list_subs("#811")), [("#803", None, true)]);
+    assert_eq!(sub_brief(&mut sub), some("#803", "Haiku about."));
+}
+
+#[test]
+fn a_brief_of_a_sub_issue_that_fails_says_so() {
+    let lab = Lab::start();
+    let mut sub = lab.subscribe();
+    lab.subs(811, &[&ORDERS]);
+    lab.touch("apple-fails");
+    lab.list_subs("#811");
+    assert_eq!(sub_brief(&mut sub), ("#803".into(), None));
+    lab.remove("apple-fails");
+    assert_eq!(told(&lab.list_subs("#811")), [("#803", None, true)]);
+    assert_eq!(sub_brief(&mut sub), some("#803", "Apple about."));
+}
+
+#[test]
+fn without_apples_model_a_sub_issue_has_only_its_text() {
+    let lab = Lab::start();
+    let mut sub = lab.subscribe();
+    lab.subs(811, &[&ORDERS, &TYPES]);
+    // Found out while writing: none of them comes any more.
+    std::fs::write(lab.path("apple-problem"), "Turn on Apple Intelligence in System Settings.").unwrap();
+    lab.list_subs("#811");
+    let mut keys = [sub_brief(&mut sub), sub_brief(&mut sub)];
+    keys.sort();
+    assert_eq!(keys, [("#803".into(), None), ("#804".into(), None)]);
+    // Known from now on.
+    assert_eq!(told(&lab.list_subs("#811")), [("#803", None, false), ("#804", None, false)]);
+    assert_eq!(lab.lines("claude-calls").len(), 0);
+}
+
+#[test]
+fn dropped_briefs_of_sub_issues_are_not_written() {
+    let lab = Lab::start();
+    lab.subs(811, &[&ORDERS, &TYPES, &HERO]);
+    lab.touch("apple-hang");
+    lab.list_subs("#811");
+    wait_for("the writer", || lab.lines("apple-calls").len() == 1);
+    lab.drop_sub_briefs();
+    lab.remove("apple-hang");
+    std::thread::sleep(A_WHILE);
+    assert_eq!(lab.lines("apple-calls").len(), 1);
+}
+
+#[test]
+fn sub_issues_of_a_new_parent_take_the_place_of_the_last() {
+    let lab = Lab::start();
+    lab.subs(811, &[&ORDERS, &TYPES]);
+    lab.subs(900, &[&HERO]);
+    lab.touch("apple-hang");
+    lab.list_subs("#811");
+    wait_for("the writer", || lab.lines("apple-calls").len() == 1);
+    let mut sub = lab.subscribe();
+    lab.list_subs("#900");
+    lab.remove("apple-hang");
+    assert_eq!(sub_brief(&mut sub).0, "#803", "was being written");
+    assert_eq!(sub_brief(&mut sub).0, "#858");
+    std::thread::sleep(A_WHILE);
+    assert_eq!(lab.lines("apple-calls").len(), 2);
+}
+
+#[test]
+fn sub_issues_that_cannot_be_read_say_why() {
+    let lab = Lab::start();
+    let ask = |workspace: &str| error_text(lab.d.ctl().request(&Request::ListSubIssues { workspace: workspace.into(), key: "#811".into() }));
+    assert_eq!(ask("nope"), "no workspace \"nope\"");
+    assert_eq!(ask(&lab.shop.id), "Couldn't read #811.");
+    std::fs::write(lab.path("gh/exit"), "4").unwrap();
+    assert_eq!(ask(&lab.shop.id), "Couldn't read #811. Run gh auth login in a terminal, then try again.");
 }
 
 fn ready(lab: &Lab, id: &str, steps: &[&str]) -> u64 {

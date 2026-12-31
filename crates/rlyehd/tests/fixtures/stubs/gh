@@ -10,6 +10,7 @@ case "$*" in
 esac
 n=list
 for a in "$@"; do case $a in number=*) n=${a#number=} ;; esac; done
+case "$*" in *'subIssues('*) n=subs-$n ;; esac
 echo "$n" >> "$lab/gh/calls"
 k=$(wc -l < "$lab/gh/calls" | tr -d ' ')
 while [ -f "$lab/gh/hang" ] || [ -f "$lab/gh/hang-$k" ] || [ -f "$lab/gh/$n.json-hang" ]; do sleep 0.05; done

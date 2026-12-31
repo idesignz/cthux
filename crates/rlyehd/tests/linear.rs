@@ -446,3 +446,19 @@ fn pull_requests_are_still_found_on_github() {
         r => panic!("{r:?}"),
     });
 }
+
+#[test]
+fn linear_sub_issues_are_listed() {
+    let lab = Lab::with_shop();
+    let mut sub = node(2, "Pay by invoice");
+    sub["team"] = json!({ "id": "t1" });
+    sub["state"] = json!({ "type": "unstarted", "name": "Todo" });
+    lab.answer("OpenSubs", json!({ "subs": page(&[sub]), "below": page(&[]) }));
+    match lab.ask(Request::ListSubIssues { workspace: lab.web.id.clone(), key: "SHOP-1".into() }) {
+        Response::SubIssues { list } => {
+            let s = &list.issues[0];
+            assert_eq!((s.issue.key.as_str(), s.issue.status.as_deref(), s.start.as_deref(), s.writing), ("SHOP-2", Some("Todo"), Some("The text."), true));
+        }
+        r => panic!("{r:?}"),
+    }
+}
