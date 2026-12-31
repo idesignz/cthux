@@ -55,6 +55,22 @@ pub struct IssueDetails {
     pub parent: Option<String>,
 }
 
+/// An open sub-issue, with its text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubIssue {
+    pub info: IssueInfo,
+    pub body: String,
+}
+
+/// The open direct sub-issues of an issue.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OpenSubs {
+    pub open: Vec<SubIssue>,
+    /// How many are in another repository or team, and so not in `open`:
+    /// their keys would name other issues here.
+    pub elsewhere: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullId {
     pub repo: Repo,
@@ -84,6 +100,9 @@ pub trait Tracker: Send + Sync {
     /// `key` as `mentions` gives it. `Ok(None)`: no such issue (or a pull
     /// request), or one of another project.
     fn read<'a>(&'a self, access: &'a Access, p: &'a Project, key: &'a str) -> Fut<'a, Result<Option<IssueDetails>, IssueProblem>>;
+    /// The open sub-issues of issue `key`. `Ok(None)`: there is no such issue,
+    /// if the tracker tells that apart from one without any.
+    fn open_subs<'a>(&'a self, access: &'a Access, p: &'a Project, key: &'a str) -> Fut<'a, Result<Option<OpenSubs>, IssueProblem>>;
     /// `key` as the issues of `p` have it: `#12`, also for `owner/repo#12`.
     /// None: one of another project.
     fn short_key(&self, p: &Project, key: &str) -> Option<String>;

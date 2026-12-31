@@ -1,7 +1,7 @@
 //! GitHub issues, read through the user's `gh`.
 
 use super::address::{split_remote, Remote};
-use super::{origin, phrases, Access, Fut, GIT_LIMIT, IssueDetails, Mention, Project, PullId, Pulls, Repo, Tracker};
+use super::{origin, phrases, Access, Fut, GIT_LIMIT, IssueDetails, Mention, OpenSubs, Project, PullId, Pulls, Repo, SubIssue, Tracker};
 use crate::agent::text::clean_text;
 use crate::tools::{RunError, Tools};
 use cthux_proto::{IssueInfo, IssueProblem, IssueRef, PullRequest, PullState, SubIssues};
@@ -75,22 +75,9 @@ impl Tracker for GitHub {
     fn read<'a>(&'a self, access: &'a Access, p: &'a Project, key: &'a str) -> Fut<'a, Result<Option<IssueDetails>, IssueProblem>> {
         Box::pin(async move {
             let Some(key) = self.short_key(p, key) else { return Ok(None) };
-            let p = repo_in(p)?;
-            let number = &key[1..];
-            let query = format!(
-                "query($owner:String!,$repo:String!,$number:Int!){{repository(owner:$owner,name:$repo){{\
-                 issue(number:$number){{number title url state body parent{{number}} {SUBS}}}}}}}"
-            );
-            let (q, o, r, n) = (format!("query={query}"), format!("owner={}", p.owner), format!("repo={}", p.repo), format!("number={number}"));
-            let out = match gh(&access.tools, &["api", "graphql", "-f", &q, "-f", &o, "-f", &r, "-F", &n]).await {
-                Ok(o) => o,
-                Err(RunError::Failed { code: Some(1), stdout, .. }) if contains(&stdout, b"\"type\":\"NOT_FOUND\"") => return Ok(None),
-                Err(e) => return Err(problem(&e)),
-            };
-            let v: Value = serde_json::from_slice(&out).map_err(|_| failed("unreadable answer"))?;
-            let Some(n) = v.pointer("/data/repository/issue").filter(|n| !n.is_null()) else {
-                return Ok(None);
-            };
+            let fields = format!("number title url state body parent{{number}} {SUBS}");
+            let Some(n) = issue(access, repo_in(p)?, &key[1..], &fields).await? else { return Ok(None) };
+            let n = &n;
             let number = n["number"].as_u64().ok_or_else(|| failed("no number"))?;
             Ok(Some(IssueDetails {
                 issue: IssueRef {
@@ -103,6 +90,30 @@ impl Tracker for GitHub {
                 body: clean_text(n["body"].as_str().unwrap_or_default()),
                 parent: parent(n),
             }))
+        })
+    }
+
+    fn open_subs<'a>(&'a self, access: &'a Access, p: &'a Project, key: &'a str) -> Fut<'a, Result<Option<OpenSubs>, IssueProblem>> {
+        Box::pin(async move {
+            let Some(key) = self.short_key(p, key) else { return Ok(None) };
+            // An issue has at most 100.
+            let fields = format!(
+                "repository{{nameWithOwner}} subIssues(first:{PAGE}){{nodes{{number title url state body updatedAt parent{{number}} repository{{nameWithOwner}} {SUBS}}}}}"
+            );
+            let Some(n) = issue(access, repo_in(p)?, &key[1..], &fields).await? else { return Ok(None) };
+            let nodes = n.pointer("/subIssues/nodes").and_then(Value::as_array).ok_or_else(|| failed("no sub-issues in the answer"))?;
+            // Not `p`: a remote may have the name from before a move.
+            let repo = |n: &Value| n.pointer("/repository/nameWithOwner").cloned();
+            let here = repo(&n);
+            let mut subs = OpenSubs::default();
+            for n in nodes.iter().filter(|n| n["state"].as_str() == Some("OPEN")) {
+                if repo(n) != here {
+                    subs.elsewhere += 1;
+                } else if let Some(info) = info(n) {
+                    subs.open.push(SubIssue { info, body: clean_text(n["body"].as_str().unwrap_or_default()) });
+                }
+            }
+            Ok(Some(subs))
         })
     }
 
@@ -276,6 +287,19 @@ fn branch_of(folder: &Path) -> Option<String> {
     };
     let head = std::fs::read_to_string(dir.join("HEAD")).ok()?;
     head.trim().strip_prefix("ref: refs/heads/").map(str::to_owned)
+}
+
+/// The `fields` of issue `number`; `Ok(None)` if there is none.
+async fn issue(access: &Access, p: &Repo, number: &str, fields: &str) -> Result<Option<Value>, IssueProblem> {
+    let query = format!("query($owner:String!,$repo:String!,$number:Int!){{repository(owner:$owner,name:$repo){{issue(number:$number){{{fields}}}}}}}");
+    let (q, o, r, n) = (format!("query={query}"), format!("owner={}", p.owner), format!("repo={}", p.repo), format!("number={number}"));
+    let out = match gh(&access.tools, &["api", "graphql", "-f", &q, "-f", &o, "-f", &r, "-F", &n]).await {
+        Ok(o) => o,
+        Err(RunError::Failed { code: Some(1), stdout, .. }) if contains(&stdout, b"\"type\":\"NOT_FOUND\"") => return Ok(None),
+        Err(e) => return Err(problem(&e)),
+    };
+    let mut v: Value = serde_json::from_slice(&out).map_err(|_| failed("unreadable answer"))?;
+    Ok(v.pointer_mut("/data/repository/issue").map(Value::take).filter(|n| !n.is_null()))
 }
 
 async fn gh(tools: &Tools, args: &[&str]) -> Result<Vec<u8>, RunError> {
@@ -485,6 +509,36 @@ mod tests {
         assert_eq!(issues[1].subs, Some(SubIssues { done: 8, total: 12 }));
         assert_eq!(issues[2].parent, None);
         assert_eq!(issues[0].url, "https://github.com/o/r/issues/803");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn open_sub_issues_are_read_with_their_texts() {
+        let dir = tmp("subs");
+        let sub = |n: u32, state: &str, repo: &str, body: &str, subs: (u32, u32)| {
+            let mut v: Value = serde_json::from_str(&node(n, "Sub", Some(11), subs)).unwrap();
+            v["state"] = state.into();
+            v["body"] = body.into();
+            v["repository"] = serde_json::json!({ "nameWithOwner": repo });
+            v
+        };
+        // The remote may still have a name from before a move.
+        let nodes = [
+            sub(12, "OPEN", "new/r", "Fix\u{1b}[1m it", (0, 0)),
+            sub(13, "CLOSED", "new/r", "", (0, 0)),
+            sub(14, "OPEN", "new/r", "", (1, 3)),
+            sub(12, "OPEN", "o/other", "", (0, 0)),
+        ];
+        let answer = serde_json::json!({ "data": { "repository": { "issue": { "repository": { "nameWithOwner": "new/r" }, "subIssues": { "nodes": nodes } } } } });
+        std::fs::write(dir.join("a"), answer.to_string()).unwrap();
+        script(&dir, "gh", "case \"$*\" in *'subIssues('*number=11*) cat \"$(dirname \"$0\")/a\";; *) echo '{\"errors\":[{\"type\":\"NOT_FOUND\"}]}'; exit 1;; esac");
+        let t = Access::for_test(Tools::with_path(&dir));
+        let got = tracker_for_test().open_subs(&t, &project(), "#11").await.unwrap().unwrap();
+        assert_eq!(got.open.iter().map(|s| s.info.key.as_str()).collect::<Vec<_>>(), ["#12", "#14"]);
+        assert_eq!(got.open[0].body, "Fix it");
+        assert_eq!(got.open[1].info.subs, Some(SubIssues { done: 1, total: 3 }));
+        assert_eq!(got.elsewhere, 1);
+        assert_eq!(tracker_for_test().open_subs(&t, &project(), "#99").await, Ok(None));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
