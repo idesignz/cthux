@@ -16,6 +16,11 @@ What only a person can try, with a real Claude or a restart of the Mac. The rest
 - [ ] Let the child make another commit. It asks `lead`, not you, and takes the answer as yours. Claude's permission prompts still come to you.
 - [ ] Press `◆`, then "Stop being orchestrator". Restart the child and ask for another commit. It asks **you** again.
 
+## Several sub-issues at once
+
+- [ ] Drop an issue with open sub-issues on the canvas and start two of them. `<workspace>-<number>` reads the issue, waits for its two sessions and doesn't work on a sub-issue itself. Both tell it that they are connected.
+- [ ] The same with an issue in Linear.
+
 ## Look and feel
 
 - [ ] In a second workspace, open a new session, tick "Orchestrator" and edit the instructions. Click on the fixed text above them. Press ⌘1: the dialog stays, the workspace behind it does not change. Press Esc: the dialog closes.

@@ -19,6 +19,8 @@ An orchestrator leads the sessions below it. Their cards show its name with an a
 
 Drag an issue from the list onto an orchestrator to give it one more session. The new one appears below it and starts on the issue, even while the orchestrator is busy. <!-- claim: orchestrator.issue-drop --> It is told to report to the orchestrator first. <!-- claim: orchestrator.issue-report -->
 
+If the issue has open sub-issues, you can [start several of them at once](06-issues.md#start-several-sub-issues-at-once). <!-- no claim -->
+
 If one of its sessions already works on that issue, cthux says so. **Show that session** takes you there, **New child anyway** starts another one. <!-- claim: orchestrator.issue-taken -->
 
 ## Choose who decides

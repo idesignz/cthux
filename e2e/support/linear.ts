@@ -42,6 +42,10 @@ export class Linear {
     const subs = issues.flatMap(({ n, subs: [done, of] = [0, 0] }) =>
       Array.from({ length: of }, (_, i) => ({ state: { type: i < done ? "completed" : "started" }, parent: { identifier: `WEB-${n}` } })),
     );
+    const parents = issues.filter((i) => i.subs).map((i) => i.n);
+    const open = all.filter((i) => parents.some((n) => i.parent?.identifier === `WEB-${n}`)).map((i) => ({ ...i, description: "", team: { id: WEB.id } }));
+    const elsewhere = { ...all[0], identifier: "APP-3", description: "", team: { id: APP.id } };
+    await linear.answer("OpenSubs", { subs: page([...open, elsewhere]), below: page([]) });
     await linear.answer("Subs", { issues: page(subs) });
     for (const issue of all) {
       const read = { ...issue, description: "", archivedAt: null, children: { nodes: [] } };
