@@ -5,7 +5,7 @@ mod key;
 mod read;
 mod texts;
 
-use super::{phrases, Fut, IssueDetails, IssueInfo, IssueProblem, IssueRef, LinearTeam, Mention, Project, Tracker};
+use super::{phrases, Fut, IssueDetails, IssueInfo, IssueProblem, IssueRef, LinearTeam, Mention, OpenSubs, Project, Tracker};
 use cthux_proto::Secret;
 use serde_json::json;
 use std::path::Path;
@@ -41,6 +41,14 @@ impl Tracker for Linear {
             let Some(number) = texts::number_of(&self.team.key, key) else { return Ok(None) };
             let data = access.ask(&read::issue_query(), json!({ "team": self.team.id, "number": number })).await?;
             read::page(&data, "issues")?.0.first().map(read::details).transpose()
+        })
+    }
+
+    fn open_subs<'a>(&'a self, access: &'a Access, _: &'a Project, key: &'a str) -> Fut<'a, Result<Option<OpenSubs>, IssueProblem>> {
+        Box::pin(async move {
+            let Some(number) = texts::number_of(&self.team.key, key) else { return Ok(None) };
+            let data = access.ask(&read::open_subs_query(), json!({ "team": self.team.id, "number": number })).await?;
+            read::open_subs(&data, &self.team.id).map(Some)
         })
     }
 

@@ -2,7 +2,7 @@
 
 use super::ask::failed;
 use crate::agent::text::clean_text;
-use crate::issues::{IssueDetails, IssueInfo, IssueProblem, IssueRef, LinearTeam};
+use crate::issues::{IssueDetails, IssueInfo, IssueProblem, IssueRef, LinearTeam, OpenSubs, SubIssue};
 use cthux_proto::SubIssues;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -30,6 +30,16 @@ pub(super) fn next_query() -> String {
 /// The sub-issues, open or not, of the team's open issues.
 pub(super) fn subs_query() -> String {
     format!("query Subs($team:ID!,$after:String){{issues(first:250,after:$after,filter:{{parent:{{team:{{id:{{eq:$team}}}},{OPEN}}}}}){{nodes{{state{{type}} parent{{identifier}}}} {PAGE}}}}}")
+}
+
+/// The open sub-issues of an issue, and, to count them, those one level below.
+pub(super) fn open_subs_query() -> String {
+    const PARENT: &str = "parent:{team:{id:{eq:$team}},number:{eq:$number}}";
+    format!(
+        "query OpenSubs($team:ID!,$number:Float!){{\
+         subs:issues(first:250,orderBy:updatedAt,filter:{{{PARENT},{OPEN}}}){{nodes{{{FIELDS} description team{{id}}}}}} \
+         below:issues(first:250,filter:{{parent:{{{PARENT}}}}}){{nodes{{state{{type}} parent{{identifier}}}}}}}}"
+    )
 }
 
 /// By number, not `issue(id:)`, whose error for a missing one isn't documented.
@@ -80,6 +90,22 @@ impl Subs {
             i.subs = self.0.get(&i.key).cloned();
         }
     }
+}
+
+/// What `open_subs_query` found, for the team with this id.
+pub(super) fn open_subs(data: &Value, team: &str) -> Result<OpenSubs, IssueProblem> {
+    let mut below = Subs::default();
+    below.add(page(data, "below")?.0);
+    let mut subs = OpenSubs::default();
+    for n in page(data, "subs")?.0.iter().filter(|n| is_open(n)) {
+        if n.pointer("/team/id").and_then(Value::as_str) != Some(team) {
+            subs.elsewhere += 1;
+        } else if let Some(mut info) = info(n) {
+            below.put_into(std::slice::from_mut(&mut info));
+            subs.open.push(SubIssue { info, body: clean_text(n["description"].as_str().unwrap_or_default()) });
+        }
+    }
+    Ok(subs)
 }
 
 pub(super) fn info(n: &Value) -> Option<IssueInfo> {
@@ -191,6 +217,24 @@ mod tests {
     }
 
     #[test]
+    fn open_sub_issues_are_of_this_team() {
+        let sub = |n, key: &str, team: &str, state: &str| {
+            node(n, 1, json!({ "identifier": key, "description": "Do\u{1b}[1m it.", "team": { "id": team }, "state": { "type": state, "name": "Todo" } }))
+        };
+        let below = |state: &str| json!({ "state": { "type": state }, "parent": { "identifier": "SHOP-2" } });
+        let data = json!({
+            "subs": { "nodes": [sub(2, "SHOP-2", "team-1", "unstarted"), sub(3, "SHOP-3", "team-1", "completed"), sub(9, "WEB-9", "team-2", "unstarted")] },
+            "below": { "nodes": [below("completed"), below("started")] },
+        });
+        let got = open_subs(&data, "team-1").unwrap();
+        assert_eq!(got.open.iter().map(|s| s.info.key.as_str()).collect::<Vec<_>>(), ["SHOP-2"]);
+        assert_eq!(got.open[0].info.status.as_deref(), Some("Todo"));
+        assert_eq!(got.open[0].info.subs, Some(SubIssues { done: 1, total: 2 }));
+        assert_eq!(got.open[0].body, "Do it.");
+        assert_eq!(got.elsewhere, 1);
+    }
+
+    #[test]
     fn one_issue_is_read_in_full() {
         let children = json!({ "nodes": [{ "state": { "type": "completed" } }, { "state": { "type": "triage" } }] });
         let more = json!({ "description": "Do it.", "archivedAt": null, "children": children, "parent": { "identifier": "SHOP-1" } });
@@ -210,7 +254,7 @@ mod tests {
 
     #[test]
     fn no_list_query_asks_for_children() {
-        for q in [first_query(), next_query(), subs_query()] {
+        for q in [first_query(), next_query(), subs_query(), open_subs_query()] {
             assert!(!q.contains("children"), "{q}");
             assert_eq!(q.matches('{').count(), q.matches('}').count(), "{q}");
         }
