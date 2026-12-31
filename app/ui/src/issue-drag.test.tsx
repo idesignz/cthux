@@ -2,8 +2,8 @@
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { attach, createForIssue, listIssues, setTidy, startIssue } from "./bridge";
-import type { Blocked, BriefInfo, Event, IssueInfo, SessionInfo, SessionState, WorkspaceInfo } from "./protocol";
+import { attach, createForIssue, dropSubBriefs, listIssues, listSubIssues, setTidy, startIssue } from "./bridge";
+import type { Blocked, BriefInfo, Event, IssueInfo, SessionInfo, SessionState, SubIssueList, WorkspaceInfo } from "./protocol";
 import { dropPending, forgetSession, hasUnsent, markInput } from "./unsent";
 
 const fake = vi.hoisted(() => ({
@@ -48,6 +48,8 @@ vi.mock("./bridge", () => ({
   listIssues: vi.fn(),
   startIssue: vi.fn(),
   createForIssue: vi.fn(),
+  listSubIssues: vi.fn(),
+  dropSubBriefs: vi.fn(async () => {}),
   getBriefSettings: vi.fn(async () => ({ writer: "apple", apple_problem: null })),
   setBriefWriter: vi.fn(async () => {}),
   acceptSuggestion: vi.fn(async () => {}),
@@ -1298,5 +1300,162 @@ describe("a drop that can't be", () => {
     await waitFor(() => expect(attach).toHaveBeenCalledTimes(1));
     // At 1:1, as if opened from its brief, not with the whole tree in view.
     expect(document.querySelector<HTMLElement>(".react-flow__viewport")!.style.transform).toContain("scale(1)");
+  });
+});
+
+describe("dropping an issue with sub-issues", () => {
+  const LEAD = sess("new", { name: "home-858", state: "unknown", orchestrator: true, position: { x: 200, y: 400 } });
+  const kid = (n: number, parent = "new") => sess(`kid${n}`, { name: `home-${n}`, state: "unknown", parent, position: { x: 0, y: 900 } });
+  const SUBS: SubIssueList = { issues: [{ issue: issue(12, "Links"), writing: true }, { issue: issue(14, "Search"), writing: true }], elsewhere: 0 };
+  let answer: (l: SubIssueList) => Promise<void>;
+  let fail: (e: unknown) => Promise<void>;
+
+  beforeEach(() => {
+    vi.mocked(listIssues).mockImplementation(async (workspace) => ({ workspace, issues: workspace === "default" ? [{ ...issue(858, LONG), subs: { done: 0, total: 2 } }] : [] }));
+    vi.mocked(listSubIssues).mockImplementation(
+      () =>
+        new Promise((yes, no) => {
+          answer = (l) => act(async () => yes(l));
+          fail = (e) => act(async () => no(e));
+        }),
+    );
+  });
+
+  const chooser = () => screen.queryByRole("dialog", { name: "Start sub-issues of #858" });
+  const tick = (key: string) => fireEvent.click(within(chooser()!).getByRole("checkbox", { name: new RegExp(key) }));
+  const calls = () => vi.mocked(createForIssue).mock.calls;
+  const open = async (on: Element) => {
+    drop(on);
+    await answer(SUBS);
+  };
+  const lead = () => [sess("lead", { orchestrator: true, position: { x: 1000, y: 200 } }), sess("orders")];
+
+  it("without_open_ones_there_is_no_dialog", async () => {
+    vi.mocked(listIssues).mockImplementation(async (workspace) => ({ workspace, issues: [{ ...issue(858, LONG), subs: { done: 2, total: 2 } }] }));
+    await renderApp();
+    drop(pane());
+    expect(listSubIssues).not.toHaveBeenCalled();
+    expect(calls()).toHaveLength(1);
+  });
+
+  it("on_the_canvas_it_starts_an_orchestrator_and_its_children", async () => {
+    await renderApp();
+    drop(pane());
+    expect(vi.mocked(listSubIssues).mock.calls).toEqual([["default", "#858"]]);
+    expect(image()!.textContent).toBe("Starting #858…");
+    await answer(SUBS);
+    expect(image()).toBeNull();
+    expect(calls()).toEqual([]);
+    within(chooser()!).getByText("Below a new orchestrator");
+    tick("#12");
+    tick("#14");
+    click("Start 2 sessions");
+    expect(calls()[0]).toEqual(["default", "#858", { x: expect.any(Number), y: expect.any(Number) }, { lead: ["#12", "#14"] }]);
+    await made[0]!.answer({ session: LEAD });
+    expect(calls()[1]).toEqual(["default", "#12", { x: 200, y: 544 }, { parent: "new", anyway: false }]);
+    await made[1]!.answer({ session: { ...kid(12), position: { x: 200, y: 544 } } });
+    // Beside the first one, whose event hasn't come.
+    expect(calls()[2]).toEqual(["default", "#14", { x: 452, y: 544 }, { parent: "new", anyway: false }]);
+    await made[2]!.answer({ session: kid(14) });
+    expect(chooser()).toBeNull();
+    expect(node("new").classList.contains("selected")).toBe(true);
+    expect(dropSubBriefs).toHaveBeenCalledWith("default");
+  });
+
+  it("on_an_orchestrator_they_go_below_it", async () => {
+    await renderApp(lead());
+    await open(node("lead"));
+    within(chooser()!).getByText("Below lead");
+    tick("#12");
+    click("Start 1 session");
+    expect(calls()).toEqual([["default", "#12", { x: 1000, y: 344 }, { parent: "lead", anyway: false }]]);
+  });
+
+  it("the_next_drop_finds_the_orchestrator_of_the_issue", async () => {
+    await renderApp(lead());
+    tell({ session: "lead", issue: ref(858, LONG) });
+    tell({ session: "orders", issue: ref(14, "Search") });
+    await open(pane());
+    within(chooser()!).getByText("Below lead");
+    within(chooser()!).getByText("in orders");
+  });
+
+  it("on_another_session_nothing_changes", async () => {
+    await renderApp();
+    drop(node("landing"));
+    expect(startIssue).toHaveBeenCalledTimes(1);
+    expect(listSubIssues).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => Element, unknown]>([
+    ["canvas", pane, undefined],
+    ["orchestrator", () => node("lead"), { parent: "lead", anyway: false }],
+  ])("all_closed_meanwhile_it_goes_on_as_before: %s", async (_name, on, opts) => {
+    await renderApp(lead());
+    drop(on());
+    await answer({ issues: [], elsewhere: 0 });
+    expect(chooser()).toBeNull();
+    expect(calls().map((c) => [c[1], c[3]])).toEqual([["#858", opts]]);
+  });
+
+  it("says_why_they_cannot_be_read", async () => {
+    await renderApp();
+    drop(pane());
+    await fail({ code: "bad_request", message: "Couldn't read #858.", suggestion: null });
+    expect(screen.getByRole("dialog").textContent).toContain("Couldn't start #858.Couldn't read #858.");
+    expect(calls()).toEqual([]);
+  });
+
+  it("briefs_come_before_and_after_the_answer", async () => {
+    await renderApp();
+    drop(pane());
+    emit({ type: "sub_brief", workspace: "default", key: "#12", about: "Early." });
+    await answer(SUBS);
+    within(chooser()!).getByText("Early.");
+    emit({ type: "sub_brief", workspace: "w2", key: "#14", about: "Elsewhere." });
+    within(chooser()!).getByText("Writing…");
+    emit({ type: "sub_brief", workspace: "default", key: "#99", about: "Of another parent." });
+    expect(chooser()!.textContent).not.toContain("another parent");
+    emit({ type: "sub_brief", workspace: "default", key: "#14", about: null });
+    expect(chooser()!.textContent).not.toContain("Writing…");
+  });
+
+  it("cancel_starts_nothing", async () => {
+    await renderApp();
+    await open(pane());
+    click("Cancel");
+    expect(chooser()).toBeNull();
+    expect(calls()).toEqual([]);
+    expect(vi.mocked(dropSubBriefs).mock.calls).toEqual([["default"]]);
+  });
+
+  it("one_session_for_all_is_as_before", async () => {
+    await renderApp();
+    await open(pane());
+    click("One session for all");
+    expect(chooser()).toBeNull();
+    expect(calls()).toEqual([["default", "#858", { x: expect.any(Number), y: expect.any(Number) }, undefined]]);
+    expect(dropSubBriefs).toHaveBeenCalledTimes(1);
+  });
+
+  it("a_child_that_is_refused_says_why", async () => {
+    await renderApp(lead());
+    await open(node("lead"));
+    tick("#12");
+    click("Start 1 session");
+    await made[0]!.answer({ blocked: { reason: "not_open" } });
+    within(chooser()!).getByText("#12 is already closed.");
+    click("Start 1 session");
+    await made[1]!.answer({ blocked: { reason: "already_on", session: "x", name: "home-12", issue: ref(12, "Links") } });
+    within(chooser()!).getByText("home-12 is already working on #12");
+  });
+
+  it("goes_with_its_workspace_and_its_orchestrator", async () => {
+    await renderApp(lead(), [HOME, TWO]);
+    await open(node("lead"));
+    emit({ type: "session_removed", id: "lead" });
+    within(chooser()!).getByText("Below a new orchestrator");
+    emit({ type: "workspace_removed", id: "default" });
+    expect(chooser()).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { checkForUpdate, createForIssue, getBriefSettings, homeDir, isCreateError, listSessions, listWorkspaces, notify, sendNotice, setBriefWriter, setUnsent, startIssue, subscribe, termStyle, watchUpdate } from "./bridge";
+import { checkForUpdate, createForIssue, dropSubBriefs, getBriefSettings, homeDir, isCreateError, listSessions, listSubIssues, listWorkspaces, notify, sendNotice, setBriefWriter, setUnsent, startIssue, subscribe, termStyle, watchUpdate } from "./bridge";
 import { AlertDialog } from "./AlertDialog";
 import { AppleContext } from "./BriefPanel";
 import { reduceBriefs, type Briefs } from "./briefs";
@@ -17,7 +17,7 @@ import { useIssueDrag } from "./IssueDrag";
 import { classifyKey, type AppAction } from "./keymap";
 import { NeedsYouNotifier } from "./notify";
 import { loadGridPerRow, loadPerRow, saveGridPerRow, savePerRow } from "./perRow";
-import { DEFAULT_WORKSPACE_ID, type BriefSettings, type BriefWriter, type Event, type IssueInfo, type MessageInfo, type Pos, type SessionInfo, type UpdateState, type WorkspaceInfo } from "./protocol";
+import { DEFAULT_WORKSPACE_ID, type BriefSettings, type BriefWriter, type Event, type IssueInfo, type MessageInfo, type Pos, type SessionInfo, type SubIssueList, type UpdateState, type WorkspaceInfo } from "./protocol";
 import { confirmMoves, dropMoves, reduce, serviceUnreachable, shownState, withMoves, type Moves, type Status } from "./sessions";
 import { IssueSourceDialog } from "./IssueSourceDialog";
 import { RemoveWorkspaceDialog } from "./RemoveWorkspaceDialog";
@@ -28,7 +28,9 @@ import { SessionPanel } from "./SessionPanel";
 import { SettingsDialog } from "./SettingsDialog";
 import { ShowSidebar } from "./ShowSidebar";
 import { hasRemark } from "./SignoffWork";
-import { StartDialog, UNREAD_MS, type Refusal } from "./StartDialog";
+import { noSessionText, StartDialog, UNREAD_MS, type Refusal } from "./StartDialog";
+import { SubIssueDialog } from "./SubIssueDialog";
+import { hasOpenSubs, leadOf, workerOn } from "./subIssues";
 import { UpdateBadge } from "./UpdateBadge";
 import { UpdateDialog } from "./UpdateDialog";
 import { WorkspaceDialog } from "./WorkspaceDialog";
@@ -73,6 +75,24 @@ interface Refused {
   /** The session it was dropped on, and that one's workspace: a new child goes there. Null for the empty canvas. */
   on: { id: string; ws: string } | null;
 }
+
+/** A dropped issue whose sub-issues the user chooses from. */
+interface Picking {
+  issue: IssueInfo;
+  ws: string;
+  /** Where a new orchestrator goes. */
+  position: Pos | null;
+  /** The orchestrator it was dropped on; null: the empty canvas. */
+  onto: string | null;
+  list: SubIssueList;
+}
+
+/** The briefs of sub-issues by key; null: it can't be written. */
+type SubBriefs = ReadonlyMap<string, string | null>;
+const withBriefs = (list: SubIssueList, briefs: SubBriefs): SubIssueList => ({
+  ...list,
+  issues: list.issues.map((s) => (briefs.has(s.issue.key) ? { ...s, about: briefs.get(s.issue.key) ?? s.about, writing: false } : s)),
+});
 
 const refusalOf = (e: unknown): Refusal => ({ reason: "error", message: isCreateError(e) ? e.message : String(e) });
 
@@ -145,11 +165,16 @@ export default function App() {
   const refusal = refused && (refused.id === null || refusedBy) ? refused : null;
   const workerId = refusal?.why.reason === "already_on" ? refusal.why.session : null;
   const worker = sessions.find((s) => s.id === workerId) ?? null;
+  const [picking, setPicking] = useState<Picking | null>(null);
+  /** Those that came since the sub-issues were asked for: some do before the answer. */
+  const subBriefs = useRef<{ ws: string; about: Map<string, string | null> } | null>(null);
   /** The session the user is asked about: its orchestrator settings, or a restart. */
   const [asked, setAsked] = useState<{ about: "orchestrator" | "restart"; session: SessionInfo } | null>(null);
   const askedNow = asked && sessions.find((s) => s.id === asked.session.id);
   const askOrchestrator = useCallback((session: SessionInfo) => setAsked({ about: "orchestrator", session }), []);
   const askRestart = useCallback((session: SessionInfo) => setAsked({ about: "restart", session }), []);
+  /** The orchestrator that the chosen sub-issues go below; null: a new one. */
+  const pickedLead = picking && (sessions.find((s) => s.id === picking.onto && s.orchestrator) ?? leadOf(picking.issue.key, picking.ws, sessions, briefs));
   const canvasRef = useRef<CanvasHandle>(null);
   const notifier = useMemo(
     () =>
@@ -254,6 +279,11 @@ export default function App() {
             if (ev.type === "brief_settings_changed") {
               settingsSeq.current++;
               setSettings(ev.settings);
+              return;
+            }
+            if (ev.type === "sub_brief") {
+              if (subBriefs.current?.ws === ev.workspace) subBriefs.current.about.set(ev.key, ev.about);
+              setPicking((p) => (p?.ws === ev.workspace ? { ...p, list: withBriefs(p.list, new Map([[ev.key, ev.about]])) } : p));
               return;
             }
             if (ev.type === "session_removed" || ev.type === "workspace_removed") gone.current.add(ev.id);
@@ -436,6 +466,7 @@ export default function App() {
     localStorage.removeItem(liveKey(id));
     localStorage.removeItem(workspaceFold(id));
     setRemoving((r) => (r === id ? null : r));
+    setPicking((p) => (p?.ws === id ? null : p));
     setWorkspaces((list) => reduceWorkspaces(list, { type: "workspace_removed", id }));
     if (id === shownWsRef.current && next) selectWorkspace(next);
   };
@@ -624,6 +655,20 @@ export default function App() {
     },
     [showSession],
   );
+  /** Goes to a session just made for an issue; `below`: another one, which it was dropped on. */
+  const showNew = useCallback(
+    (s: SessionInfo, below: boolean) => {
+      // You may be in another workspace by now: nothing changes there.
+      if (wsOf(s) !== shownWsRef.current) return;
+      // From full-size, you stay with the session it was dropped on.
+      if (below && fullRef.current !== null) return;
+      const typing = inUseRef.current;
+      showSession(s.id);
+      // An arranged workspace may put it out of view.
+      if (!typing) canvasRef.current?.show(s.id);
+    },
+    [showSession],
+  );
   /** Has the service make a session for an issue, below another one if given. As slow as `start`. */
   const startNew = useCallback(
     async (issue: IssueInfo, ws: string, position: Pos | null, below?: { parent: string; anyway: boolean }) => {
@@ -636,32 +681,60 @@ export default function App() {
       const s = answer.session;
       // Its event may still be on the way.
       setOwnSessions((list) => reduce(list, { type: "session_added", session: s }));
-      // You may be in another workspace by now: nothing changes there.
-      if (wsOf(s) !== shownWsRef.current) return;
-      // From full-size, you stay with the session it was dropped on.
-      if (below && fullRef.current !== null) return;
-      const typing = inUseRef.current;
-      showSession(s.id);
-      // An arranged workspace may put it out of view.
-      if (!typing) canvasRef.current?.show(s.id);
+      showNew(s, below !== undefined);
     },
-    [showSession],
+    [showNew],
   );
+  /** Also right after another one was made, before the next render. */
+  const childPosition = (ws: string, parent: string) => {
+    const w = workspacesRef.current.find((w) => w.id === ws);
+    return w ? newChildPosition(sessionsRef.current, w, parent) : null;
+  };
   /** The issue becomes a new child of a session. */
-  const startChild = (issue: IssueInfo, { id, ws }: { id: string; ws: string }, anyway: boolean) => {
-    const w = workspaces.find((w) => w.id === ws);
-    void startNew(issue, ws, w ? newChildPosition(sessions, w, id) : null, { parent: id, anyway });
+  const startChild = (issue: IssueInfo, { id, ws }: { id: string; ws: string }, anyway: boolean) =>
+    void startNew(issue, ws, childPosition(ws, id), { parent: id, anyway });
+  /** One new session for the whole issue. */
+  const startWhole = ({ issue, ws, position, onto }: Omit<Picking, "list">) =>
+    onto === null ? void startNew(issue, ws, position) : startChild(issue, { id: onto, ws }, false);
+  /** The issue is to make a session: which of its open sub-issues are to start instead, if it has any? */
+  const startOrPick = async (drop: Omit<Picking, "list">) => {
+    if (!hasOpenSubs(drop.issue)) return startWhole(drop);
+    setStarting(drop.issue.key);
+    const briefs = new Map<string, string | null>();
+    subBriefs.current = { ws: drop.ws, about: briefs };
+    const answer = await listSubIssues(drop.ws, drop.issue.key).catch((e: unknown) => refusalOf(e));
+    setStarting(null);
+    if (gone.current.has(drop.ws)) return;
+    if ("reason" in answer) return setRefused({ issue: drop.issue, id: null, why: answer, on: null });
+    // The list was out of date.
+    if (answer.issues.length === 0) return startWhole(drop);
+    setPicking({ ...drop, list: withBriefs(answer, briefs) });
+  };
+  const stopPicking = (ws: string) => {
+    setPicking(null);
+    void dropSubBriefs(ws).catch((e: unknown) => console.warn("cthux: drop_sub_briefs:", e));
+  };
+  /** A session for one of several issues that start; rejects with the reason if there is none. */
+  const startOneOf = async (...args: Parameters<typeof createForIssue>) => {
+    const answer = await createForIssue(...args).catch((e: unknown) => ({ blocked: refusalOf(e) }));
+    if ("blocked" in answer) {
+      const why = answer.blocked;
+      throw new Error(why.reason === "already_on" || why.reason === "not_open" || why.reason === "error" ? noSessionText(args[1], why) : why.reason);
+    }
+    // At once: the place of the next one depends on it.
+    flushSync(() => setOwnSessions((list) => reduce(list, { type: "session_added", session: answer.session })));
+    return answer.session;
   };
   const orchestrator = (id: string) => sessionsRef.current.find((s) => s.id === id && s.orchestrator);
   const drag = useIssueDrag(
     (issue, to) => {
       if ("canvas" in to) {
-        if (shownWs) void startNew(issue, shownWs, canvasRef.current?.dropPosition(to.canvas) ?? null);
+        if (shownWs) void startOrPick({ issue, ws: shownWs, position: canvasRef.current?.dropPosition(to.canvas) ?? null, onto: null });
         return;
       }
       // Nothing is ever typed into an orchestrator.
       const lead = orchestrator(to.session);
-      if (lead) startChild(issue, { id: lead.id, ws: wsOf(lead) }, false);
+      if (lead) void startOrPick({ issue, ws: wsOf(lead), position: childPosition(wsOf(lead), lead.id), onto: lead.id });
       else void start(issue, to.session, hasUnsent(to.session));
     },
     starting,
@@ -991,6 +1064,28 @@ export default function App() {
               void start(refusal.issue, refusedBy.id, hasUnsent(refusedBy.id), refusal.why.issue.key);
             }
           }}
+        />
+      )}
+      {picking && (
+        <SubIssueDialog
+          issue={picking.issue}
+          list={picking.list}
+          lead={pickedLead}
+          workerOn={(key) => workerOn(key, picking.ws, sessions, briefs)}
+          onLead={(lead) => startOneOf(picking.ws, picking.issue.key, picking.position, { lead })}
+          onChild={async (issue, lead) => {
+            await startOneOf(picking.ws, issue.key, childPosition(picking.ws, lead.id), { parent: lead.id, anyway: false });
+          }}
+          onDone={(lead) => {
+            stopPicking(picking.ws);
+            showNew(lead, picking.onto !== null);
+          }}
+          onLateError={onLateSession}
+          onOneSession={() => {
+            stopPicking(picking.ws);
+            startWhole(picking);
+          }}
+          onClose={() => stopPicking(picking.ws)}
         />
       )}
       {drag.ghost}
