@@ -312,6 +312,24 @@ export interface IssueInfo {
   status?: string | null;
 }
 
+/** An open sub-issue to choose from. */
+export interface SubIssueInfo {
+  issue: IssueInfo;
+  /** The first sentence of its text, for as long as there is no brief. */
+  start?: string | null;
+  /** What it is about. */
+  about?: string | null;
+  /** That is on its way: a `sub_brief` event follows. */
+  writing: boolean;
+}
+
+/** The open sub-issues of an issue, in the tracker's order. */
+export interface SubIssueList {
+  issues: SubIssueInfo[];
+  /** How many more are in another repository or team. */
+  elsewhere: number;
+}
+
 /** Why a workspace has no issue list. */
 export type IssueProblem = "no_project" | "no_tool" | "signed_out" | "failed" | "key_refused" | "key_denied" | "team_gone";
 
@@ -448,7 +466,9 @@ export type Request =
   | { op: "status" }
   | { op: "list_issues"; workspace: string }
   | { op: "start_issue"; id: string; key: string; unsent?: boolean; replace?: string | null }
-  | { op: "create_for_issue"; workspace: string; key: string; position?: Pos | null; parent?: string | null; anyway?: boolean }
+  | { op: "create_for_issue"; workspace: string; key: string; position?: Pos | null; parent?: string | null; anyway?: boolean; lead?: string[] }
+  | { op: "list_sub_issues"; workspace: string; key: string }
+  | { op: "drop_sub_briefs"; workspace: string }
   | { op: "unlink_issue"; id: string }
   | { op: "accept_suggestion"; id: string }
   | { op: "dismiss_suggestion"; id: string }
@@ -478,6 +498,7 @@ export type Response =
   | { type: "version"; version: string; build: string; proto: number; pid: number }
   | { type: "status"; warnings: string[] }
   | { type: "issues"; list: IssueList }
+  | { type: "sub_issues"; list: SubIssueList }
   | { type: "blocked"; blocked: Blocked }
   | { type: "briefs"; briefs: BriefInfo[] }
   | { type: "brief_settings"; settings: BriefSettings }
@@ -499,6 +520,7 @@ export type Event =
   | { type: "message"; message: MessageInfo }
   | { type: "warnings"; warnings: string[] }
   | { type: "brief"; brief: BriefInfo }
+  | { type: "sub_brief"; workspace: string; key: string; about: string | null }
   | { type: "brief_settings_changed"; settings: BriefSettings }
   | { type: "dialogs"; session: string; dialogs: DialogInfo[] };
 

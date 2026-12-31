@@ -110,6 +110,8 @@ pub trait Tracker: Send + Sync {
     fn advice(&self, problem: IssueProblem) -> &'static str;
     /// What to type into a session to have it work on `issue`.
     fn phrase(&self, issue: &IssueRef) -> String;
+    /// What to tell an orchestrator for `issue`, whose sub-issues `subs` start below it.
+    fn lead_phrase(&self, issue: &IssueRef, subs: &[String]) -> String;
     /// The issues `text` points to, in order, each key once.
     fn mentions(&self, text: &str) -> Vec<Mention>;
     /// The issue a worktree folder is named for: the innermost folder of

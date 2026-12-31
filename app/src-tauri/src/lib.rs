@@ -10,7 +10,7 @@ pub mod term_bridge;
 pub mod update;
 pub mod update_plugin;
 
-use cthux_proto::{Agent, Blocked, BriefSettings, BriefWriter, DialogDecision, Event, IssueList, IssueSource, Layout, LinearStatus, Pos, Request, Response, Secret, SessionInfo, Size, WorkspaceInfo};
+use cthux_proto::{Agent, Blocked, BriefSettings, BriefWriter, DialogDecision, Event, IssueList, IssueSource, Layout, LinearStatus, Pos, Request, Response, Secret, SessionInfo, Size, SubIssueList, WorkspaceInfo};
 use path_complete::PathCompletion;
 use ghostty_config::TermStyle;
 use rlyeh_client::{ApiError, IssueSession, LinearTeams, OrchestratorText, RlyehClient};
@@ -197,8 +197,20 @@ async fn create_for_issue(
     position: Option<Pos>,
     parent: Option<String>,
     anyway: bool,
+    lead: Vec<String>,
 ) -> Result<IssueSession, CreateError> {
-    state.client.create_for_issue(&workspace, &key, position, parent.as_deref(), anyway).await
+    state.client.create_for_issue(&workspace, &key, position, parent.as_deref(), anyway, lead).await
+}
+
+/// As slow as `create_for_issue`.
+#[tauri::command]
+async fn list_sub_issues(state: State<'_, AppState>, workspace: String, key: String) -> Result<SubIssueList, CreateError> {
+    state.client.list_sub_issues(&workspace, &key).await
+}
+
+#[tauri::command]
+async fn drop_sub_briefs(state: State<'_, AppState>, workspace: String) -> Result<(), CreateError> {
+    state.client.drop_sub_briefs(&workspace).await
 }
 
 #[tauri::command]
@@ -549,6 +561,8 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>, client: Arc<RlyehClient>, 
             list_issues,
             start_issue,
             create_for_issue,
+            list_sub_issues,
+            drop_sub_briefs,
             unlink_issue,
             accept_suggestion,
             dismiss_suggestion,

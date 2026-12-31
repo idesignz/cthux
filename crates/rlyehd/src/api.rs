@@ -152,8 +152,8 @@ async fn handle(svc: &Arc<Service>, req: Request, events: &mut Option<broadcast:
             Response::Issues { list: svc.list_issues(&workspace).await }
         }
         Request::StartIssue { id, key, unsent, replace } => svc.start_issue(&id, &key, unsent, replace.as_deref()).await,
-        Request::CreateForIssue { workspace, key, position, parent, anyway } => {
-            svc.create_for_issue(&workspace, &key, position, parent.as_deref(), anyway).await
+        Request::CreateForIssue { workspace, key, position, parent, anyway, lead } => {
+            svc.create_for_issue(&workspace, &key, position, parent.as_deref(), anyway, &lead).await
         }
         Request::ListSubIssues { workspace, key } => svc.list_sub_issues(&workspace, &key).await,
         Request::DropSubBriefs { workspace } => {

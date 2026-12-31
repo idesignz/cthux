@@ -743,13 +743,19 @@ impl Lab {
     }
 
     fn create_at(&self, workspace: &str, key: &str, position: Option<Pos>) -> Response {
-        self.d.ctl().request(&Request::CreateForIssue { workspace: workspace.into(), key: key.into(), position, parent: None, anyway: false })
+        self.d.ctl().request(&Request::CreateForIssue { workspace: workspace.into(), key: key.into(), position, parent: None, anyway: false, lead: vec![] })
     }
 
     /// Issue `key` is dropped on session `parent` of the shop, to become its child.
     fn create_below(&self, parent: &str, key: &str, anyway: bool) -> Response {
         let (workspace, parent) = (self.shop.id.clone(), Some(parent.into()));
-        self.d.ctl().request(&Request::CreateForIssue { workspace, key: key.into(), position: None, parent, anyway })
+        self.d.ctl().request(&Request::CreateForIssue { workspace, key: key.into(), position: None, parent, anyway, lead: vec![] })
+    }
+
+    /// A new orchestrator for issue `key`, whose sub-issues `subs` start next.
+    fn create_lead(&self, key: &str, subs: &[&str]) -> Response {
+        let lead = subs.iter().map(|k| k.to_string()).collect();
+        self.d.ctl().request(&Request::CreateForIssue { workspace: self.shop.id.clone(), key: key.into(), position: None, parent: None, anyway: false, lead })
     }
 
     /// The user switches from issue `seen` to `key`.
@@ -948,6 +954,37 @@ fn an_issue_for_an_orchestrator_becomes_its_child() {
     std::thread::sleep(A_WHILE);
     assert_eq!(lab.typed("lead"), "work on gh issue #858\r");
     assert_eq!(key(&lab.brief(&lead).unwrap()), Some("#858"));
+}
+
+#[test]
+fn an_issue_can_start_with_a_lead_for_its_sub_issues() {
+    let lab = Lab::start();
+    lab.issue(&REDESIGN);
+    lab.issue(&ORDERS);
+    lab.issue(&TYPES);
+    let lead = created(lab.create_lead("#811", &["#803", "#804"]));
+    assert_eq!((lead.name.as_str(), lead.orchestrator, lead.answers, &lead.instructions), ("shop-811", true, false, &None));
+    wait_for("claude to start", || lab.path("typed-shop-811").exists());
+    let prompt = "Read gh issue #811 and its open sub-issues. cthux is starting sessions below you for #803 and #804. Coordinate them, and don't work on the sub-issues yourself.";
+    assert_eq!(lab.read("prompt-shop-811"), prompt);
+    let child = created(lab.create_below(&lead.id, "#803", false));
+    assert_eq!(child.parent.as_deref(), Some(lead.id.as_str()));
+    wait_for("claude to start", || lab.path("typed-shop-803").exists());
+    assert_eq!(lab.read("prompt-shop-803"), format!("work on gh issue #803. {}", connects_with("shop-811")));
+    // The other keys in its prompt change nothing.
+    lab.started(&lead.id);
+    lab.prompt(&lead.id, prompt);
+    std::thread::sleep(A_WHILE);
+    let b = lab.brief(&lead.id).unwrap();
+    assert_eq!((key(&b), suggested(&b)), (Some("#811"), None));
+}
+
+#[test]
+fn a_lead_only_takes_sub_issues_of_its_project() {
+    let lab = Lab::start();
+    lab.issue(&REDESIGN);
+    assert_eq!(error_text(lab.create_lead("#811", &["o/other#3"])), "o/other#3 isn't an issue of this workspace.");
+    assert_eq!(lab.sessions(), []);
 }
 
 #[test]

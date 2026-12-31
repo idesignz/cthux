@@ -18,6 +18,7 @@ import {
   type LinearTeams,
   type OrchestratorText,
   type Pos,
+  type SubIssueList,
   type SessionInfo,
   type TermStyle,
   type UpdateState,
@@ -139,16 +140,28 @@ export const startIssue = (id: string, key: string, unsent: boolean, replace?: s
  * for it, and linked. Else says why it can't be; then there is no session.
  * Rejects with a `CreateError`. As slow as `startIssue`. `position`: null in
  * an arranged workspace. `parent`: the session it goes below; `anyway`: also
- * if one that this orchestrator decides for has the issue already.
+ * if one that this orchestrator decides for has the issue already. `lead`: the
+ * keys of the sub-issues that start below it next, which makes it an orchestrator.
  */
-export const createForIssue = (workspace: string, key: string, position: Pos | null, opts: { parent?: string; anyway?: boolean } = {}) =>
+export const createForIssue = (workspace: string, key: string, position: Pos | null, opts: { parent?: string; anyway?: boolean; lead?: string[] } = {}) =>
   invoke<{ session: SessionInfo } | { blocked: Blocked }>("create_for_issue", {
     workspace,
     key,
     position: position && { x: Math.round(position.x), y: Math.round(position.y) },
     parent: opts.parent ?? null,
     anyway: opts.anyway ?? false,
+    lead: opts.lead ?? [],
   });
+
+/**
+ * The open sub-issues of an issue. Rejects with a `CreateError` that says why
+ * they can't be read. As slow as `startIssue`. Their briefs come as
+ * `sub_brief` events, also before this resolves.
+ */
+export const listSubIssues = (workspace: string, key: string) => invoke<SubIssueList>("list_sub_issues", { workspace, key });
+
+/** The briefs of sub-issues that nobody has begun aren't written. */
+export const dropSubBriefs = (workspace: string) => invoke<void>("drop_sub_briefs", { workspace });
 
 export const unlinkIssue = (id: string) => invoke<void>("unlink_issue", { id });
 

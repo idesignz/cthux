@@ -128,6 +128,20 @@ describe("v4 shapes", () => {
   });
 });
 
+describe("v21 shapes", () => {
+  it("round-trips sub-issues", () => {
+    const reqs: Request[] = [
+      { op: "list_sub_issues", workspace: "w", key: "#11" },
+      { op: "drop_sub_briefs", workspace: "w" },
+      { op: "create_for_issue", workspace: "w", key: "#11", lead: ["#12"] },
+    ];
+    const issue = { key: "#12", title: "T", url: "u", updated_at: "" };
+    const res: Response = { type: "sub_issues", list: { issues: [{ issue, start: "It.", about: null, writing: true }], elsewhere: 1 } };
+    const ev: Event = { type: "sub_brief", workspace: "w", key: "#12", about: null };
+    expect(JSON.parse(JSON.stringify([reqs, res, ev]))).toEqual([reqs, res, ev]);
+  });
+});
+
 describe("v6 shapes", () => {
   it("round-trips issues and briefs", () => {
     const issue: IssueRef = { key: "#799", title: "T", url: "https://x/799", open: true, subs: { done: 1, total: 2 } };

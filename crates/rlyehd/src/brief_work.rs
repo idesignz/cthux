@@ -1093,7 +1093,8 @@ impl Service {
     /// Without a `parent`, a sub-issue goes under the session that works on
     /// its parent issue. If `parent` decides for a session that has the issue
     /// already, that one is the answer, unless the user wants another one
-    /// `anyway`. Without `Created`, there is no session.
+    /// `anyway`. With the sub-issues `lead`, which start below it next, it is
+    /// an orchestrator. Without `Created`, there is no session.
     pub(crate) async fn create_for_issue(
         self: &Arc<Self>,
         workspace: &str,
@@ -1101,6 +1102,7 @@ impl Service {
         position: Option<Pos>,
         parent: Option<&str>,
         anyway: bool,
+        lead: &[String],
     ) -> Response {
         let found = self.with(|reg| reg.workspaces.iter().find(|w| w.id == workspace).cloned());
         let Some(ws) = found else { return bad_request(format!("no workspace {workspace:?}")) };
@@ -1113,6 +1115,15 @@ impl Service {
         }
         let at = now_ms();
         let place = Place::of(&ws);
+        if !lead.is_empty() {
+            let tracker = place.tracker();
+            // They end up in a prompt. Why there is no project, `read_dropped` says.
+            if let Ok(p) = tracker.detect(&self.work.access, &place.folder).await {
+                if let Some(key) = lead.iter().find(|k| tracker.short_key(&p, k).as_ref() != Some(*k)) {
+                    return bad_request(format!("{key} isn't an issue of this workspace."));
+                }
+            }
+        }
         let details = match self.read_dropped(&place, key).await {
             Ok(d) => d,
             Err(answer) => return *answer,
@@ -1149,6 +1160,8 @@ impl Service {
                 Err(free) => name = if name == wanted { free } else { wanted.clone() },
             }
         };
+        let tracker = place.tracker();
+        let prompt = if lead.is_empty() { tracker.phrase(&details.issue) } else { tracker.lead_phrase(&details.issue, lead) };
         let new = NewSession {
             name,
             agent: Agent::Claude,
@@ -1156,10 +1169,10 @@ impl Service {
             workspace: ws.id,
             parent,
             position,
-            orchestrator: false,
+            orchestrator: !lead.is_empty(),
             answers: false,
             instructions: None,
-            prompt: Some(place.tracker().phrase(&details.issue)),
+            prompt: Some(prompt),
             issue: Some(Dropped { details, at }),
         };
         start_session(self, res, new).await
