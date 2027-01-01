@@ -2,8 +2,9 @@
 
 use crate::update::{Answer, Available, Source};
 use std::io::ErrorKind;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Runtime, Url};
@@ -107,10 +108,14 @@ impl<R: Runtime> Source for PluginSource<R> {
     }
 
     fn restart(&self) {
-        // Tauri's own restart opens a bundle in the background.
-        if self.executable().is_some_and(|exe| open_anew(&exe)) {
+        let bundle = self.executable().and_then(|exe| bundle(&exe));
+        let opens = bundle.is_some_and(|bundle| {
+            open_after(std::process::id(), &bundle, Path::new("/usr/bin/open"), Path::new("/usr/bin/osascript")).is_ok()
+        });
+        if opens {
             self.app.exit(0);
         } else {
+            // Tauri's own restart opens a bundle in the background.
             self.app.restart();
         }
     }
@@ -122,10 +127,30 @@ pub fn bundle(exe: &Path) -> Option<PathBuf> {
     extract_path_from_executable(exe).ok().filter(|path| path.extension().is_some_and(|e| e == "app"))
 }
 
-/// Starts the bundle of `exe` once more, in front.
-fn open_anew(exe: &Path) -> bool {
-    let Some(bundle) = bundle(exe) else { return false };
-    Command::new("/usr/bin/open").arg("-n").arg(bundle).status().is_ok_and(|s| s.success())
+/// $1: pid, $2: bundle, $3: open, $4: osascript, $5: what it says if nothing opens.
+const OPEN_AFTER: &str = r#"
+while kill -0 "$1" 2>/dev/null; do sleep 0.1; done
+for pause in 0 1 1 2; do
+  sleep "$pause"
+  "$3" "$2" && exit
+done
+"$4" -e "$5"
+"#;
+const NOT_OPENED: &str = r#"display alert "cthux is updated, but it didn't open." message "Open it again from Applications.""#;
+
+/// Opens `bundle` once the process `pid` has ended. While both run, the Dock
+/// gives the new one an icon of its own, beside the one the user keeps there.
+fn open_after(pid: u32, bundle: &Path, open: &Path, alert: &Path) -> std::io::Result<Child> {
+    Command::new("/bin/sh")
+        .args(["-c", OPEN_AFTER, "sh", &pid.to_string()])
+        .args([bundle, open, alert])
+        .arg(NOT_OPENED)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        // launchd ends what is left in the app's process group.
+        .process_group(0)
+        .spawn()
 }
 
 fn sentence(error: Error) -> String {
@@ -152,6 +177,46 @@ fn sentence(error: Error) -> String {
 mod tests {
     use super::*;
     use std::io::Error as IoError;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// A program in `folder` that notes its arguments in `<name>.log`, then runs `then`.
+    fn noting(folder: &Path, name: &str, then: &str) -> PathBuf {
+        let program = folder.join(name);
+        std::fs::write(&program, format!("#!/bin/sh\necho \"$@\" >>'{}.log'\n{then}\n", program.display())).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        program
+    }
+
+    fn noted(program: &Path) -> String {
+        std::fs::read_to_string(format!("{}.log", program.display())).unwrap_or_default()
+    }
+
+    #[test]
+    fn the_new_version_opens_once_the_old_one_has_ended() {
+        let folder = tempfile::tempdir().unwrap();
+        let (open, alert) = (noting(folder.path(), "open", ""), noting(folder.path(), "alert", ""));
+        let mut old = Command::new("/bin/sleep").arg("60").spawn().unwrap();
+        let mut helper = open_after(old.id(), Path::new("/A b/cthux.app"), &open, &alert).unwrap();
+        std::thread::sleep(Duration::from_secs(1));
+        let early = noted(&open);
+        old.kill().unwrap();
+        old.wait().unwrap();
+        helper.wait().unwrap();
+        assert_eq!(early, "", "opened while the old one runs");
+        assert_eq!(noted(&open), "/A b/cthux.app\n");
+        assert_eq!(noted(&alert), "");
+    }
+
+    #[test]
+    fn a_new_version_that_does_not_open_is_tried_again_and_then_said() {
+        let folder = tempfile::tempdir().unwrap();
+        let (open, alert) = (noting(folder.path(), "open", "exit 1"), noting(folder.path(), "alert", ""));
+        let mut old = Command::new("/usr/bin/true").spawn().unwrap();
+        old.wait().unwrap();
+        open_after(old.id(), Path::new("/A b/cthux.app"), &open, &alert).unwrap().wait().unwrap();
+        assert_eq!(noted(&open), "/A b/cthux.app\n".repeat(4));
+        assert!(noted(&alert).contains("Open it again from Applications."), "{}", noted(&alert));
+    }
 
     #[test]
     fn a_failed_install_says_what_happened() {
