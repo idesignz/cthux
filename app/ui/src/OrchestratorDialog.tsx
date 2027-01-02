@@ -56,7 +56,7 @@ export function OrchestratorDialog({ session: s, sessions, onClose }: Props) {
       onMouseDown={(e) => e.target === e.currentTarget && close()}
       {...esc}
     >
-      <form className="dialog orchestrator-dialog" ref={formRef} tabIndex={-1} onSubmit={submit} aria-label="Orchestrator">
+      <form className="dialog wide orchestrator-dialog" ref={formRef} tabIndex={-1} onSubmit={submit} aria-label="Orchestrator">
         <h2>{s.orchestrator ? `${s.name} is an orchestrator` : `Make ${s.name} an orchestrator`}</h2>
         <p className="more">{ORCHESTRATOR_HINT}</p>
         <AnswersField

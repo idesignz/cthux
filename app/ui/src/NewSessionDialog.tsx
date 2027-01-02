@@ -79,7 +79,7 @@ export function NewSessionDialog({ parent, sessions, workspace, position, folder
   return (
     <div className="overlay" {...overlay}>
       {/* It can have the focus: a click on its text must not give the keyboard to what is behind it. */}
-      <form className="dialog" tabIndex={-1} onSubmit={submit} aria-label="New session">
+      <form className="dialog wide" tabIndex={-1} onSubmit={submit} aria-label="New session">
         <h2>{parent ? `New session from ${parent.name}` : "New session"}</h2>
 
         <div className="field">

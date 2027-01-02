@@ -107,7 +107,7 @@ export function SubIssueDialog({ issue, list, lead: given, workerOn, onLead, onC
 
   return (
     <div className="overlay" {...overlay}>
-      <form className="dialog sub-issues-dialog" role="dialog" aria-modal="true" aria-label={`Start sub-issues of ${issue.key}`} tabIndex={-1} ref={formRef} onSubmit={submit}>
+      <form className="dialog wide sub-issues-dialog" role="dialog" aria-modal="true" aria-label={`Start sub-issues of ${issue.key}`} tabIndex={-1} ref={formRef} onSubmit={submit}>
         <h2>Start sub-issues of {issue.key}</h2>
         <p className="sub-parent">{issue.title}</p>
         <p className="more">{lead ? `Below ${lead.name}` : "Below a new orchestrator"}</p>
