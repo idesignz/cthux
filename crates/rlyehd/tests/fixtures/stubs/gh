@@ -11,8 +11,9 @@ esac
 n=list
 for a in "$@"; do case $a in number=*) n=${a#number=} ;; esac; done
 case "$*" in *'subIssues('*) n=subs-$n ;; esac
+# Counted before it is logged: a test goes on once it sees the line, and the next call would count, too.
+k=$(($(cat "$lab/gh/calls" 2>/dev/null | wc -l) + 1))
 echo "$n" >> "$lab/gh/calls"
-k=$(wc -l < "$lab/gh/calls" | tr -d ' ')
 while [ -f "$lab/gh/hang" ] || [ -f "$lab/gh/hang-$k" ] || [ -f "$lab/gh/$n.json-hang" ]; do sleep 0.05; done
 [ -f "$lab/gh/exit" ] && exit "$(cat "$lab/gh/exit")"
 [ -f "$lab/gh/$n.json" ] && exec cat "$lab/gh/$n.json"
