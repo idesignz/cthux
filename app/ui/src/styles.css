@@ -1924,6 +1924,10 @@ button.restart-line[aria-disabled="true"] {
   user-select: none;
 }
 
+.dialog.wide {
+  width: min(880px, calc(100vw - 48px));
+}
+
 .dialog h2 {
   margin: 0 0 14px;
   font-size: 15px;
@@ -2225,7 +2229,6 @@ button.restart-line[aria-disabled="true"] {
 .sub-issues-dialog {
   display: flex;
   flex-direction: column;
-  width: min(880px, calc(100vw - 48px));
   overflow: hidden;
 }
 
